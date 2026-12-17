@@ -8,11 +8,13 @@ application, deployed to Netlify.
 
 Requirements and plan: [`docs/`](docs/).
 
-> **Status: stage 2 (events and services).** Routing, language handling, layout and
-> navigation (stage 1), plus the events and services content system: data models, cards,
-> listing pages, events tabs with automatic date classification, detail page templates
-> and the Live & Lauteet service with its contact CTA. Client copy, logo and images are
-> still **placeholders**.
+> **Status: stage 3 (contact form and email).** Routing, language handling, layout and
+> navigation (stage 1). Events and services content system with Live & Lauteet (stage 2).
+> Contact form with Zod validation, Netlify Forms and Brevo notification and
+> confirmation emails (stage 3). Client copy, logo and images are still
+> **placeholders**. Email sending is implemented and tested with mocks only. It is
+> **not active** until the Brevo account, sending domain and Netlify environment
+> variables are set up (see [`netlify/functions/README.md`](netlify/functions/README.md)).
 
 ## Tech stack
 
@@ -20,7 +22,8 @@ React 19 · TypeScript (strict) · Vite · React Router (`createBrowserRouter`) 
 i18next/react-i18next · CSS Modules + CSS custom properties · Vitest + React Testing
 Library · Playwright · ESLint · Prettier · Husky + lint-staged · GitHub Actions · Netlify.
 
-Zod, Netlify Forms and Netlify Functions are planned for the form/email stage.
+Contact form: Zod · Netlify Forms · Netlify Functions · Netlify Blobs · Brevo
+(`@getbrevo/brevo`).
 
 ## Getting started
 
@@ -83,7 +86,9 @@ src/
 ├── test/              Vitest setup and helpers
 └── utils/             language preference, document title
 tests/e2e/             Playwright specs
-netlify/functions/     (form/email stage, see its README)
+netlify/
+├── functions/         submission-created (event), retry-contact-emails (scheduled), README
+└── lib/contact/       delivery logic, Brevo adapter, Blobs store, email templates (+ tests)
 ```
 
 ## How routing and language work
@@ -128,6 +133,8 @@ to that language's home page.
   per language optional `facts` (supporting info shown as a description list).
 - **Contact subjects** (`src/features/contact/data/contactSubjects.ts`): ids used in
   `?subject=<id>`. The Live & Lauteet CTA links to `/fi/yhteydenotto?subject=live-lauteet`.
+  The selected subject is kept in the URL. The language switcher carries a valid
+  `?subject=` to the other language; unknown values are ignored.
 - `src/data/validateContent.ts` checks ids, slugs, alt text, dates, times, orders and
   CTA labels. A unit test runs it against the real data, so invalid content fails CI.
 - UI strings: `src/i18n/locales/{fi,en}/common.json`. A unit test enforces that both
@@ -163,30 +170,47 @@ Colours are provisional until checked against the final logo. Contrast notes:
 Hover styles are wrapped in `@media (hover: hover)`, so touch devices do not depend on
 them. `prefers-reduced-motion` disables the page fade and menu animation.
 
+## Contact form and email
+
+- Form: `src/features/contact/components/ContactForm.tsx`. Validation:
+  `src/features/contact/contactSchema.ts`, a Zod schema shared with the server.
+  Error messages are localised from error codes.
+- Submission: URL-encoded POST to `/` (Netlify Forms). `index.html` contains the
+  hidden static blueprint Netlify needs to detect the client-rendered form. Its
+  field names are checked by tests. The honeypot field is `bot-field`.
+- Email: the `submission-created` Netlify event function sends the company
+  notification and the visitor confirmation through Brevo. Each email is
+  deduplicated with its own Netlify Blobs record, and failures are retried
+  hourly. Architecture, failure handling, admin runbook, setup and the production
+  test checklist: [`netlify/functions/README.md`](netlify/functions/README.md).
+- Privacy notice changes needed: [`docs/Privacy_Contact_Form_Review.md`](docs/Privacy_Contact_Form_Review.md).
+
 ## Environment variables
 
-See [`.env.example`](.env.example). No variables are needed yet. Email credentials will
-be used only by Netlify Functions, set in Netlify's environment variables, and never
-committed or exposed to client code.
+See [`.env.example`](.env.example). They are used only by Netlify Functions and set
+in Netlify's environment variables (Functions scope). They are never committed or
+exposed to client code. Nothing is needed for local development or tests.
 
 ## Open decisions
 
-| Decision                               | Current behaviour / proposal                                                                                                                                                                                                                                                                                         |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **SPA indexability / prerendering**    | Not done yet. Every route currently serves the same `index.html` (one `<title>`, HTTP 200 for 404s). Proposal for the SEO stage: build-time static prerender of the 16 known routes, each with its own title, description, canonical, hreflang and OG tags, plus a real `404.html`. Evaluate before considering SSR. |
-| **Browser language detection**         | Only the _primary_ browser language is used, per spec. A visitor with `["sv", "en"]` gets Finnish. Alternative: the first supported language in the list.                                                                                                                                                            |
-| **Email provider**                     | Not selected. The function will use a provider adapter interface (see `netlify/functions/README.md`).                                                                                                                                                                                                                |
-| **Idempotency storage**                | Depends on the provider (native idempotency keys vs. Netlify Blobs).                                                                                                                                                                                                                                                 |
-| **Privacy link in main nav**           | Currently the last nav item. It could move to a secondary position.                                                                                                                                                                                                                                                  |
-| **Cookie banner**                      | Needs assessment against the final setup (Netlify Analytics, `localStorage` language preference). Not assumed unnecessary.                                                                                                                                                                                           |
-| **React Router major version**         | On 7.x: RR 8 requires Node ≥ 22.22 and local Node is 22.20. Upgrading is a small change once Node is updated.                                                                                                                                                                                                        |
-| **Contact subject on language switch** | The switcher keeps the path only, so `?subject=` (and `?tab=past`) are dropped when switching language. Could be preserved in the contact-form stage.                                                                                                                                                                |
-| **Multi-day events**                   | Events have a single date. If multi-day events are needed, add an optional `endDate` and classify on it.                                                                                                                                                                                                             |
-| **UI microcopy**                       | Nav labels, 404 text, menu labels etc. are provisional and need client review.                                                                                                                                                                                                                                       |
+| Decision                             | Current behaviour / proposal                                                                                                                                                                                                                                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SPA indexability / prerendering**  | Not done yet. Every route currently serves the same `index.html` (one `<title>`, HTTP 200 for 404s). Proposal for the SEO stage: build-time static prerender of the 16 known routes, each with its own title, description, canonical, hreflang and OG tags, plus a real `404.html`. Evaluate before considering SSR. |
+| **Browser language detection**       | Only the _primary_ browser language is used, per spec. A visitor with `["sv", "en"]` gets Finnish. Alternative: the first supported language in the list.                                                                                                                                                            |
+| **Email retention / privacy notice** | Retention periods for Netlify Forms submissions, mailbox copies, Brevo logs and delivery records are not decided. See `docs/Privacy_Contact_Form_Review.md`.                                                                                                                                                         |
+| **Email logo / English slogan**      | No hosted logo yet, so emails show a text wordmark (`EMAIL_LOGO_URL` unset). Emails use the Finnish slogan in both languages until the English one is supplied.                                                                                                                                                      |
+| **Company notification language**    | The notification is in Finnish, whatever language the visitor used.                                                                                                                                                                                                                                                  |
+| **Privacy link in main nav**         | Currently the last nav item. It could move to a secondary position.                                                                                                                                                                                                                                                  |
+| **Cookie banner**                    | Needs assessment against the final setup (Netlify Analytics, `localStorage` language preference). Not assumed unnecessary.                                                                                                                                                                                           |
+| **React Router major version**       | On 7.x: RR 8 requires Node ≥ 22.22 and local Node is 22.20. Upgrading is a small change once Node is updated.                                                                                                                                                                                                        |
+| **Query on language switch**         | Only the contact page's valid `?subject=` is kept. `?tab=past` on events is dropped, as before. Values typed into the contact form are lost on a language switch.                                                                                                                                                    |
+| **Multi-day events**                 | Events have a single date. If multi-day events are needed, add an optional `endDate` and classify on it.                                                                                                                                                                                                             |
+| **UI microcopy**                     | Nav labels, 404 text, menu labels etc. are provisional and need client review.                                                                                                                                                                                                                                       |
 
 ## Open items from the client
 
-Final domain and DNS · company notification email · email provider · official company
+Final domain and DNS · company notification email · Brevo account, sending-domain DNS
+and sender verification · official company
 details and privacy information · social media URLs · logo files · images · founder
 portrait · Finnish and English copy · **English slogan** · Live & Lauteet copy · final
 contact-form subjects · first event name, image, date and teaser · privacy notice approval.
@@ -196,7 +220,7 @@ contact-form subjects · first event name, image, date and teaser · privacy not
 1. ~~Shared UI: event/service cards, listing/detail templates, events tabs with date
    classification.~~ Done in stage 2, together with services and Live & Lauteet.
 2. Pages: home, first event teaser (data only), company, privacy structure.
-3. Contact form (Zod, Netlify Forms, honeypot) and the sender confirmation function.
-   The subject select with `?subject=` preselection already exists.
+3. ~~Contact form (Zod, Netlify Forms, honeypot) and the email functions.~~ Done in
+   stage 3. Pending: external Brevo/Netlify setup and a production email test.
 4. Quality: SEO and prerendering, accessibility audit, image pipeline, Netlify
    Analytics, Lighthouse.

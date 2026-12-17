@@ -10,6 +10,21 @@
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      Netlify Forms blueprint. Netlify detects forms in the deployed static HTML, and the
+      contact form is rendered by React, so this hidden copy registers its fields.
+      Field names must match CONTACT_FORM_FIELDS in src/features/contact/contactSchema.ts
+      (enforced by contactBlueprint.test.ts).
+    -->
+    <form name="contact" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="text" name="name" />
+      <input type="email" name="email" />
+      <input type="tel" name="phone" />
+      <select name="subject"></select>
+      <textarea name="message"></textarea>
+      <input type="hidden" name="language" />
+      <input type="text" name="bot-field" />
+    </form>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

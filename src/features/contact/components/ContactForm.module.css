@@ -1,0 +1,134 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 40rem;
+}
+
+.requiredHint,
+.hint,
+.privacy {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+.requiredMark {
+  color: var(--color-accent-strong);
+}
+
+.optional {
+  color: var(--color-text-muted);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.input {
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.input:focus-visible {
+  border-color: var(--color-accent-strong);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.textarea {
+  min-height: 12rem;
+  resize: vertical;
+}
+
+.error {
+  color: var(--color-error);
+  font-size: var(--font-size-sm);
+}
+
+.failure {
+  padding: var(--space-4);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-sm);
+  color: var(--color-error);
+}
+
+.submit {
+  align-self: flex-start;
+  min-height: var(--touch-target);
+  padding: var(--space-3) var(--space-8);
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  border-radius: 0;
+  color: var(--color-text);
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.submit:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+@media (hover: hover) {
+  .submit:not(:disabled):hover {
+    background: var(--color-background);
+    border-color: var(--color-accent-strong);
+    color: var(--color-accent-strong);
+  }
+}
+
+.privacy a {
+  color: var(--color-accent-strong);
+}
+
+/* Off-screen rather than display:none, so naive bots still see and fill it. */
+.honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.success {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 40rem;
+  padding: var(--space-6);
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-surface);
+}
+
+.successTitle {
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+.successTitle:focus {
+  outline: none;
+}

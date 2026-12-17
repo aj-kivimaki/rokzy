@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { SUPPORTED_LANGUAGES } from '../../i18n/languages';
 import { useCurrentLanguage } from '../../i18n/useCurrentLanguage';
-import { getLanguageSwitchPath } from '../../routes/routeTable';
+import { getLanguageSwitchTarget } from '../../routes/languageSwitchTarget';
 import { translateSlug } from '../../routes/slugTranslation';
 import { saveLanguage } from '../../utils/languagePreference';
 import styles from './LanguageSwitcher.module.css';
@@ -13,13 +13,13 @@ interface LanguageSwitcherProps {
 
 /**
  * Links to the equivalent page in each language (or that language's home page
- * when no equivalent exists). Rendered as links, not buttons, so the target is
+ * when no equivalent exists). The contact page keeps a valid `?subject=`. Rendered as links, not buttons, so the target is
  * crawlable and works with modifier-clicks.
  */
 export function LanguageSwitcher({ onSwitch }: LanguageSwitcherProps) {
   const { t } = useTranslation();
   const current = useCurrentLanguage();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   return (
     <ul className={styles.list} aria-label={t('language.label')}>
@@ -27,7 +27,7 @@ export function LanguageSwitcher({ onSwitch }: LanguageSwitcherProps) {
         <li key={language}>
           <Link
             className={styles.link}
-            to={getLanguageSwitchPath(pathname, language, translateSlug)}
+            to={getLanguageSwitchTarget(pathname, search, language, translateSlug)}
             hrefLang={language}
             lang={language}
             aria-current={language === current ? 'true' : undefined}

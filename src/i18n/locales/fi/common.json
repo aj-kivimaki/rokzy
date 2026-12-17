@@ -53,8 +53,36 @@
     "backToList": "Kaikki palvelut"
   },
   "contact": {
-    "subjectLabel": "Aihe",
-    "subjectPrompt": "Valitse aihe"
+    "requiredHint": "Tähdellä (*) merkityt kentät ovat pakollisia.",
+    "optional": "vapaaehtoinen",
+    "fields": {
+      "name": "Nimi",
+      "email": "Sähköposti",
+      "phone": "Puhelin",
+      "subject": "Aihe",
+      "subjectPrompt": "Valitse aihe",
+      "message": "Viesti"
+    },
+    "errors": {
+      "summary": "Tarkista merkityt kentät.",
+      "nameRequired": "Kirjoita nimesi.",
+      "emailRequired": "Kirjoita sähköpostiosoitteesi.",
+      "emailInvalid": "Kirjoita kelvollinen sähköpostiosoite, esimerkiksi nimi@esimerkki.fi.",
+      "phoneInvalid": "Kirjoita kelvollinen puhelinnumero numeroin. Voit käyttää myös merkkejä +, välilyönti, väliviiva ja sulkeet.",
+      "subjectRequired": "Valitse aihe.",
+      "messageRequired": "Kirjoita viestisi.",
+      "tooLong": "Käytä enintään {{max}} merkkiä.",
+      "invalidCharacters": "Poista rivinvaihdot ja erikoiset ohjausmerkit."
+    },
+    "characterCount": "{{count}} / {{max}} merkkiä",
+    "submit": "Lähetä viesti",
+    "submitting": "Lähetetään…",
+    "successTitle": "Viesti lähetetty",
+    "successBody": "Kiitos yhteydenotostasi. Olemme vastaanottaneet viestisi ja palaamme asiaan mahdollisimman pian.",
+    "failure": "Valitettavasti viestin lähettäminen epäonnistui. Tarkista verkkoyhteys ja yritä hetken kuluttua uudelleen.",
+    "honeypotLabel": "Jätä tämä kenttä tyhjäksi",
+    "privacyNote": "[PLACEHOLDER] Lyhyt tietosuojailmoitus lisätään tähän, kun se on hyväksytty.",
+    "privacyLink": "Lue tietosuojaseloste"
   },
   "content": {
     "gallery": "Kuvat",

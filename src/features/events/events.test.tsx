@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURE_TODAY, fixtureEvents } from '../../test/fixtures/content';
@@ -88,16 +88,17 @@ describe('events listing', () => {
     upcoming.focus();
     await user.keyboard('{ArrowRight}');
     expect(past).toHaveFocus();
-    expect(past).toHaveAttribute('aria-selected', 'true');
+    // Selection updates the URL (?tab=), which re-renders asynchronously.
+    await waitFor(() => expect(past).toHaveAttribute('aria-selected', 'true'));
 
     await user.keyboard('{ArrowRight}'); // wraps around
     expect(upcoming).toHaveFocus();
-    expect(upcoming).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(upcoming).toHaveAttribute('aria-selected', 'true'));
 
     await user.keyboard('{End}');
-    expect(past).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(past).toHaveAttribute('aria-selected', 'true'));
     await user.keyboard('{Home}');
-    expect(upcoming).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(upcoming).toHaveAttribute('aria-selected', 'true'));
   });
 
   it('never lists drafts', async () => {

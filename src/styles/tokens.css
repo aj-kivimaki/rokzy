@@ -5,6 +5,7 @@
  * Contrast on #000 (WCAG 2.2):
  *   --color-accent        #8f3f63 ≈ 3.1:1 → decorative / large text / UI borders only
  *   --color-accent-strong #c16b8c ≈ 5.7:1 → safe for normal-size text, hover, focus rings
+ *   --color-error         #ff8a8a ≈ 9.6:1 → form error text and borders
  */
 :root {
   --color-background: #000000;
@@ -15,6 +16,7 @@
   --color-accent: #8f3f63;
   --color-accent-strong: #c16b8c;
   --color-focus: var(--color-accent-strong);
+  --color-error: #ff8a8a;
 
   --font-family-base: Helvetica, Arial, sans-serif;
   --font-size-sm: 0.875rem;
