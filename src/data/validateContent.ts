@@ -7,6 +7,13 @@ import type { ContentImage, ContentItem, LocalizedContent } from './types';
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
+ * Safety net only: placeholder markers in visible copy must come with
+ * `contentStatus: 'placeholder'`, so a forgotten status cannot publish a placeholder
+ * page to search engines. Indexing itself is driven by `contentStatus`, never by text.
+ */
+const PLACEHOLDER_MARKER = /\[(?:PLACEHOLDER|PAIKKAMERKKI)\]/;
+
+/**
  * Checks content data for mistakes the type system cannot catch. Returns a list of
  * human-readable problems (empty when valid). Run against the real data by the unit
  * tests, so invalid content fails CI rather than rendering incorrectly.
@@ -29,6 +36,15 @@ function validateItems(items: readonly ContentItem<LocalizedContent>[], kind: st
       if (!SLUG.test(text.slug)) errors.push(`${where}: invalid ${language} slug "${text.slug}"`);
       if (!text.name.trim()) errors.push(`${where}: empty ${language} name`);
       if (!text.summary.trim()) errors.push(`${where}: empty ${language} summary`);
+      const copy = [text.name, text.summary, ...(text.description ?? [])];
+      if (
+        copy.some((value) => PLACEHOLDER_MARKER.test(value)) &&
+        text.contentStatus !== 'placeholder'
+      ) {
+        errors.push(
+          `${where}: ${language} copy contains a placeholder marker but is not marked contentStatus 'placeholder'`,
+        );
+      }
 
       const images: (ContentImage | undefined)[] = [item.image, ...(item.gallery ?? [])];
       images.forEach((image, index) => {

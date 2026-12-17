@@ -8,11 +8,13 @@ application, deployed to Netlify.
 
 Requirements and plan: [`docs/`](docs/).
 
-> **Status: stage 3 (contact form and email).** Routing, language handling, layout and
+> **Status: stage 4 P1 (SEO and prerendering).** Routing, language handling, layout and
 > navigation (stage 1). Events and services content system with Live & Lauteet (stage 2).
 > Contact form with Zod validation, Netlify Forms and Brevo notification and
-> confirmation emails (stage 3). Client copy, logo and images are still
-> **placeholders**. Email sending is implemented and tested with mocks only. It is
+> confirmation emails (stage 3). Prerendered pages with per-page metadata, hreflang,
+> sitemap, real HTTP 404s and daily rebuilds (stage 4 P1, see
+> [`docs/SEO_and_Prerendering.md`](docs/SEO_and_Prerendering.md)). Client copy, logo
+> and images are still **placeholders**. Email sending is implemented and tested with mocks only. It is
 > **not active** until the Brevo account, sending domain and Netlify environment
 > variables are set up (see [`netlify/functions/README.md`](netlify/functions/README.md)).
 
@@ -34,16 +36,20 @@ npm install
 npm run dev          # http://localhost:5173 — opens / which redirects to /fi or /en
 ```
 
-| Command             | What it does                                                      |
-| ------------------- | ----------------------------------------------------------------- |
-| `npm run dev`       | Vite dev server                                                   |
-| `npm run build`     | Type-check (`tsc -b`) and production build to `dist/`             |
-| `npm run preview`   | Serve the production build locally                                |
-| `npm run typecheck` | TypeScript only                                                   |
-| `npm run lint`      | ESLint                                                            |
-| `npm run format`    | Prettier (write) · `format:check` to verify                       |
-| `npm test`          | Vitest unit + component tests (`test:watch` for watch mode)       |
-| `npm run test:e2e`  | Playwright; builds and serves the production bundle automatically |
+| Command             | What it does                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `npm run dev`       | Vite dev server                                                                                      |
+| `npm run build`     | Type-check, client build, SSR build, then prerender all pages, 404s, sitemap and robots into `dist/` |
+| `npm run preview`   | Serve `dist/` like Netlify (real files, Pretty URLs, 404 rules, gzip) on port 4173                   |
+| `npm run typecheck` | TypeScript only                                                                                      |
+| `npm run lint`      | ESLint                                                                                               |
+| `npm run format`    | Prettier (write) · `format:check` to verify                                                          |
+| `npm test`          | Vitest unit + component tests (`test:watch` for watch mode)                                          |
+| `npm run test:e2e`  | Playwright; builds and serves the production bundle automatically                                    |
+
+`SITE_URL` (optional) sets the absolute origin used in canonical URLs, hreflang, Open
+Graph and the sitemap. On Netlify it defaults to the built-in `URL`; locally to
+`http://localhost:4173`. See [`docs/SEO_and_Prerendering.md`](docs/SEO_and_Prerendering.md#site-url).
 
 ### Playwright on macOS 13
 
@@ -65,8 +71,9 @@ on staged files).
 ## Project structure
 
 ```text
+scripts/               prerender.mjs (build step), serve-dist.mjs (Netlify-like local server)
 src/
-├── App.tsx, main.tsx
+├── App.tsx, main.tsx, bootstrap.tsx (hydrate or render), entry-server.tsx (prerender)
 ├── components/
 │   ├── layout/        SiteLayout, DesktopFooter, MobileBottomBar (+ dropdown menu)
 │   ├── navigation/    MainNav, LanguageSwitcher, SocialLinks, HomeLogoLink
@@ -82,9 +89,10 @@ src/
 ├── data/              shared content types, content helpers, validation, social links
 ├── i18n/              i18next setup, languages, locales/{fi,en}/common.json
 ├── routes/            routes.tsx, routeTable.ts (localised paths), slugTranslation.ts
+├── seo/               page metadata and status, getPageMeta, head tags, sitemap, route inventory, site URL
 ├── styles/            tokens.css (design tokens), global.css
 ├── test/              Vitest setup and helpers
-└── utils/             language preference, document title
+└── utils/             language preference, useIsClient
 tests/e2e/             Playwright specs
 netlify/
 ├── functions/         submission-created (event), retry-contact-emails (scheduled), README
@@ -105,11 +113,15 @@ netlify/
   pages (`/fi/tapahtumat/:slug`) are translated through the content data. Each item
   has a slug per language. Without an equivalent, it links to the target home page.
   Clicking saves the choice.
-- **404**: unknown paths under `/fi` or `/en` render the branded 404 in that language.
-  Unknown slugs also render 404. Paths outside both use the detected language.
-- **Netlify**: `netlify.toml` rewrites all paths to `index.html` (status 200), so
-  direct navigation and refresh work on nested routes.
-- Page routes other than home and 404 are code-split (`lazy`).
+- **404**: unknown paths under `/fi` or `/en` render the branded 404 in that language,
+  with a real **HTTP 404** status. Unknown, draft and untranslated slugs too. Paths
+  outside both use the detected language.
+- **Prerendering**: every page is built to its own HTML file (`dist/fi/tapahtumat.html`
+  etc.) with its content and metadata, then hydrated in the browser. `/` stays a
+  client-side redirect. Netlify serves the files directly; `netlify.toml` only has the
+  404 rules (no SPA fallback). Details: [`docs/SEO_and_Prerendering.md`](docs/SEO_and_Prerendering.md).
+- Page routes other than home and 404 are code-split (`lazy`); the prerender links each
+  page's chunk so it is styled before hydration.
 
 ## Content
 
@@ -123,7 +135,9 @@ optional main `image` (`src`, per-language `alt`, optional `objectPosition` for 
 cropping), an optional `gallery`, and a `content` block **per language**:
 `{ slug, name, summary, description? }`. A language block may be left out. The item
 then does not exist in that language: its URL is a 404, and the language switcher goes
-to that language's home page.
+to that language's home page. Each language block may set `contentStatus:
+'placeholder'` while its copy or assets are pending: the page is still published but
+gets `noindex` and stays out of the sitemap until it is set to `ready` (the default).
 
 - **Events** (`src/features/events/data/events.ts`): `date` (`YYYY-MM-DD`, Finnish
   time), optional `time` (`HH:MM`), optional `status: 'draft'` (hidden everywhere), and
@@ -148,15 +162,40 @@ Helsinki and compared as a string, so the visitor's timezone never matters. Upco
 events are sorted nearest first and past events most recent first (by date, then time).
 The selected tab is kept in the URL (`?tab=past`).
 
+Prerendered pages are classified on the build date; the browser re-classifies with
+its own date right after hydration, so the tabs are always correct. A daily rebuild
+(`.github/workflows/daily-rebuild.yml`) keeps the static HTML fresh for search engines.
+
+### Daily rebuild
+
+The workflow calls a Netlify build hook stored in the repository secret
+`NETLIFY_BUILD_HOOK_URL`. **Neither exists yet.** Setup (3 steps) is in
+[`docs/SEO_and_Prerendering.md`](docs/SEO_and_Prerendering.md#daily-rebuild). Until
+then the workflow only logs a warning.
+
 ### Current data
 
 `events` is **deliberately empty**. `services` contains Live & Lauteet: the summary and
 facts restate the concept from the requirements specification (the Finnish wording is
 ours and needs client review). The full description is a marked `[PLACEHOLDER]`, and
-there is no image yet, so a marked placeholder frame renders. Add content only when it
+there is no image yet, so a marked placeholder frame renders. Both languages are
+`contentStatus: 'placeholder'` (noindex) until the client approves the copy. Add content only when it
 is client-approved.
 
 - `src/data/socialLinks.ts`: social profiles. Icons render only when entries exist.
+
+## SEO
+
+- Metadata per page and language: title, description, `robots`, canonical, hreflang and
+  Open Graph, from `getPageMeta` (`src/seo/pageMeta.ts`). The same data is used in the
+  prerendered HTML and on client-side navigation.
+- Static page titles, descriptions and `contentStatus`: `src/seo/pageMetadata.ts`.
+  **All descriptions are drafts from the requirements specification, marked
+  `pending-approval`.** Detail pages use the item's name and summary.
+- hreflang links only pages that exist and are indexable in both languages, plus
+  `x-default` → `/` for the home pages.
+- `sitemap.xml` and `robots.txt` are generated at build time; `public/robots.txt` no
+  longer exists.
 
 ## Design tokens
 
@@ -193,19 +232,21 @@ exposed to client code. Nothing is needed for local development or tests.
 
 ## Open decisions
 
-| Decision                             | Current behaviour / proposal                                                                                                                                                                                                                                                                                         |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **SPA indexability / prerendering**  | Not done yet. Every route currently serves the same `index.html` (one `<title>`, HTTP 200 for 404s). Proposal for the SEO stage: build-time static prerender of the 16 known routes, each with its own title, description, canonical, hreflang and OG tags, plus a real `404.html`. Evaluate before considering SSR. |
-| **Browser language detection**       | Only the _primary_ browser language is used, per spec. A visitor with `["sv", "en"]` gets Finnish. Alternative: the first supported language in the list.                                                                                                                                                            |
-| **Email retention / privacy notice** | Retention periods for Netlify Forms submissions, mailbox copies, Brevo logs and delivery records are not decided. See `docs/Privacy_Contact_Form_Review.md`.                                                                                                                                                         |
-| **Email logo / English slogan**      | No hosted logo yet, so emails show a text wordmark (`EMAIL_LOGO_URL` unset). Emails use the Finnish slogan in both languages until the English one is supplied.                                                                                                                                                      |
-| **Company notification language**    | The notification is in Finnish, whatever language the visitor used.                                                                                                                                                                                                                                                  |
-| **Privacy link in main nav**         | Currently the last nav item. It could move to a secondary position.                                                                                                                                                                                                                                                  |
-| **Cookie banner**                    | Needs assessment against the final setup (Netlify Analytics, `localStorage` language preference). Not assumed unnecessary.                                                                                                                                                                                           |
-| **React Router major version**       | On 7.x: RR 8 requires Node ≥ 22.22 and local Node is 22.20. Upgrading is a small change once Node is updated.                                                                                                                                                                                                        |
-| **Query on language switch**         | Only the contact page's valid `?subject=` is kept. `?tab=past` on events is dropped, as before. Values typed into the contact form are lost on a language switch.                                                                                                                                                    |
-| **Multi-day events**                 | Events have a single date. If multi-day events are needed, add an optional `endDate` and classify on it.                                                                                                                                                                                                             |
-| **UI microcopy**                     | Nav labels, 404 text, menu labels etc. are provisional and need client review.                                                                                                                                                                                                                                       |
+| Decision                             | Current behaviour / proposal                                                                                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Meta descriptions**                | Drafted from the requirements specification and marked `pending-approval` in `src/seo/pageMetadata.ts`. Client to review.                                         |
+| **Production domain / www**          | Canonicals use Netlify's `URL` (or `SITE_URL`). Decide the domain and www vs apex, set it as Netlify's primary domain, and redeploy.                              |
+| **Open Graph image / favicon**       | None until the client supplies the logo. Browsers currently get a 404 for `/favicon.ico`.                                                                         |
+| **Browser language detection**       | Only the _primary_ browser language is used, per spec. A visitor with `["sv", "en"]` gets Finnish. Alternative: the first supported language in the list.         |
+| **Email retention / privacy notice** | Retention periods for Netlify Forms submissions, mailbox copies, Brevo logs and delivery records are not decided. See `docs/Privacy_Contact_Form_Review.md`.      |
+| **Email logo / English slogan**      | No hosted logo yet, so emails show a text wordmark (`EMAIL_LOGO_URL` unset). Emails use the Finnish slogan in both languages until the English one is supplied.   |
+| **Company notification language**    | The notification is in Finnish, whatever language the visitor used.                                                                                               |
+| **Privacy link in main nav**         | Currently the last nav item. It could move to a secondary position.                                                                                               |
+| **Cookie banner**                    | Needs assessment against the final setup (Netlify Analytics, `localStorage` language preference). Not assumed unnecessary.                                        |
+| **React Router major version**       | On 7.x: RR 8 requires Node ≥ 22.22 and local Node is 22.20. Upgrading is a small change once Node is updated.                                                     |
+| **Query on language switch**         | Only the contact page's valid `?subject=` is kept. `?tab=past` on events is dropped, as before. Values typed into the contact form are lost on a language switch. |
+| **Multi-day events**                 | Events have a single date. If multi-day events are needed, add an optional `endDate` and classify on it.                                                          |
+| **UI microcopy**                     | Nav labels, 404 text, menu labels etc. are provisional and need client review.                                                                                    |
 
 ## Open items from the client
 
@@ -222,5 +263,6 @@ contact-form subjects · first event name, image, date and teaser · privacy not
 2. Pages: home, first event teaser (data only), company, privacy structure.
 3. ~~Contact form (Zod, Netlify Forms, honeypot) and the email functions.~~ Done in
    stage 3. Pending: external Brevo/Netlify setup and a production email test.
-4. Quality: SEO and prerendering, accessibility audit, image pipeline, Netlify
-   Analytics, Lighthouse.
+4. Quality: ~~SEO and prerendering, real 404s, sitemap, daily rebuild~~ (stage 4 P1).
+   Next (P2): accessibility audit, image pipeline, analytics and cookie assessment,
+   launch checklist. Pending: Deploy Preview check of status codes, build hook setup.

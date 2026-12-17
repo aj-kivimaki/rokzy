@@ -22,8 +22,9 @@ export default defineConfig({
     { name: 'mobile-chromium', use: { ...devices['Pixel 7'], channel } },
   ],
   webServer: {
-    // Runs against the production build so SPA fallback behaviour matches Netlify.
-    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+    // Production build (including the prerender), served like Netlify serves it: real
+    // files first, Pretty URLs, and the 404 rules from netlify.toml with status 404.
+    command: `npm run build && node scripts/serve-dist.mjs --port ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

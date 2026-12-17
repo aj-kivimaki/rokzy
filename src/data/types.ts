@@ -19,8 +19,17 @@ export interface ContentImage {
   objectPosition?: string;
 }
 
+/**
+ * Whether a page's content is final. Drives indexing: a `placeholder` page is rendered
+ * but gets `noindex` and is left out of the sitemap. Set it to `ready` (or remove it)
+ * once the client has approved the copy and assets; the page then becomes indexable.
+ */
+export type ContentStatus = 'ready' | 'placeholder';
+
 /** Per-language text shared by every content type. */
 export interface LocalizedContent {
+  /** Default `ready`. Mark `placeholder` while any copy or asset is still pending. */
+  contentStatus?: ContentStatus;
   /** URL slug: lowercase letters, digits and hyphens. May be identical in both languages. */
   slug: string;
   name: string;

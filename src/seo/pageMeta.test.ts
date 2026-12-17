@@ -1,0 +1,184 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EventItem } from '../features/events/data/events';
+import type { ServiceItem } from '../features/services/data/services';
+import { SUPPORTED_LANGUAGES } from '../i18n/languages';
+import { pathFor, type PageKey } from '../routes/routeTable';
+import { fixtureEvents, fixtureServices } from '../test/fixtures/content';
+import { getPageMeta, getRootMeta } from './pageMeta';
+import { PAGE_METADATA } from './pageMetadata';
+
+const data = vi.hoisted(() => ({ events: [] as EventItem[], services: [] as ServiceItem[] }));
+vi.mock('../features/events/data/events', () => ({
+  get events() {
+    return data.events;
+  },
+}));
+vi.mock('../features/services/data/services', () => ({
+  get services() {
+    return data.services;
+  },
+}));
+
+const SITE = 'https://example.test';
+const meta = (path: string) => getPageMeta(path, 'fi', SITE);
+
+/** A service that is ready in Finnish but still a placeholder in English. */
+const halfReady: ServiceItem = {
+  id: 'half',
+  order: 9,
+  image: { src: '/images/services/half.webp', alt: { fi: 'Puolikas', en: 'Half' } },
+  content: {
+    fi: { slug: 'puoli', name: 'Puoli', summary: 'Valmis kuvaus.' },
+    en: { slug: 'half', name: 'Half', summary: 'Pending.', contentStatus: 'placeholder' },
+  },
+};
+
+beforeEach(() => {
+  data.events = fixtureEvents;
+  data.services = [...fixtureServices, halfReady];
+});
+
+describe('static pages', () => {
+  it('uses language-specific titles and descriptions from the central metadata', () => {
+    const fi = meta('/fi/tapahtumat');
+    const en = meta('/en/events');
+    expect(fi).toMatchObject({
+      kind: 'page',
+      language: 'fi',
+      title: 'Tapahtumat | ROKZY EVENTS',
+      description: PAGE_METADATA.events.fi.description,
+    });
+    expect(en).toMatchObject({
+      language: 'en',
+      title: 'Events | ROKZY EVENTS',
+      description: PAGE_METADATA.events.en.description,
+    });
+    expect(fi.og).toMatchObject({ title: fi.title, locale: 'fi_FI', url: fi.canonical });
+    expect(en.og.locale).toBe('en_GB');
+    expect(meta('/fi').title).toBe('ROKZY EVENTS');
+  });
+
+  it('gives ready pages a self-referencing canonical and a two-way hreflang pair', () => {
+    const page = meta('/en/services');
+    expect(page.indexable).toBe(true);
+    expect(page.canonical).toBe(`${SITE}/en/services`);
+    expect(page.alternates).toEqual([
+      { hrefLang: 'fi', href: `${SITE}/fi/palvelut` },
+      { hrefLang: 'en', href: `${SITE}/en/services` },
+    ]);
+  });
+
+  it('normalises trailing slashes in the canonical URL', () => {
+    expect(meta('/fi/tapahtumat/').canonical).toBe(`${SITE}/fi/tapahtumat`);
+  });
+
+  it.each(['/fi/yritys', '/en/company', '/fi/tietosuoja', '/en/privacy', '/fi/yhteydenotto'])(
+    'marks the placeholder page %s noindex without canonical or hreflang',
+    (path) => {
+      const page = meta(path);
+      expect(page.indexable).toBe(false);
+      expect(page.canonical).toBeUndefined();
+      expect(page.alternates).toEqual([]);
+      expect(page.og.url).toBeUndefined();
+    },
+  );
+
+  it('derives indexability from contentStatus only', () => {
+    for (const page of Object.keys(PAGE_METADATA) as PageKey[]) {
+      for (const language of SUPPORTED_LANGUAGES) {
+        const { contentStatus } = PAGE_METADATA[page][language];
+        expect(meta(pathFor(language, page)).indexable, `${page} ${language}`).toBe(
+          contentStatus === 'ready',
+        );
+      }
+    }
+  });
+
+  it('omits hreflang when the other language version is not indexable', () => {
+    // English home is a placeholder until the English slogan is supplied.
+    expect(PAGE_METADATA.home.en.contentStatus).toBe('placeholder');
+    expect(meta('/fi').indexable).toBe(true);
+    expect(meta('/fi').alternates).toEqual([]);
+  });
+
+  it('adds x-default for the home pages once both languages are indexable', () => {
+    const original = PAGE_METADATA.home.en.contentStatus;
+    PAGE_METADATA.home.en.contentStatus = 'ready';
+    try {
+      expect(meta('/en').alternates).toEqual([
+        { hrefLang: 'fi', href: `${SITE}/fi` },
+        { hrefLang: 'en', href: `${SITE}/en` },
+        { hrefLang: 'x-default', href: `${SITE}/` },
+      ]);
+      expect(getRootMeta(SITE).alternates).toHaveLength(3);
+      expect(meta('/en/events').alternates.map((a) => a.hrefLang)).toEqual(['fi', 'en']);
+    } finally {
+      PAGE_METADATA.home.en.contentStatus = original;
+    }
+  });
+});
+
+describe('detail pages', () => {
+  it('use their own name, summary and image', () => {
+    const page = meta('/en/events/soon-en');
+    expect(page).toMatchObject({
+      kind: 'detail',
+      title: 'soon EN | ROKZY EVENTS',
+      description: 'soon summary en',
+      canonical: `${SITE}/en/events/soon-en`,
+    });
+    expect(page.og.image).toEqual({
+      url: `${SITE}/images/test/soon.webp`,
+      alt: 'soon (image)',
+    });
+    expect(page.alternates).toEqual([
+      { hrefLang: 'fi', href: `${SITE}/fi/tapahtumat/soon-fi` },
+      { hrefLang: 'en', href: `${SITE}/en/events/soon-en` },
+    ]);
+  });
+
+  it('have no hreflang to a language the item is not translated into', () => {
+    const page = meta('/fi/tapahtumat/old-fi-only-fi');
+    expect(page.indexable).toBe(true);
+    expect(page.alternates).toEqual([]);
+  });
+
+  it('respect per-language contentStatus', () => {
+    expect(meta('/fi/palvelut/puoli')).toMatchObject({ indexable: true, alternates: [] });
+    expect(meta('/en/services/half')).toMatchObject({ indexable: false, alternates: [] });
+  });
+
+  it('treat drafts and unknown slugs as 404', () => {
+    for (const path of ['/fi/tapahtumat/draft-fi', '/en/events/nope', '/en/services/puoli']) {
+      expect(meta(path)).toMatchObject({ kind: 'notFound', indexable: false, alternates: [] });
+    }
+  });
+});
+
+describe('404 metadata', () => {
+  it('uses the path language, or the fallback outside /fi and /en', () => {
+    expect(meta('/en/nope/deeper')).toMatchObject({
+      kind: 'notFound',
+      language: 'en',
+      title: 'Page not found | ROKZY EVENTS',
+      indexable: false,
+    });
+    expect(getPageMeta('/nope', 'en', SITE).language).toBe('en');
+    expect(getPageMeta('/nope', 'fi', SITE).title).toBe('Sivua ei löytynyt | ROKZY EVENTS');
+  });
+});
+
+describe('central metadata copy', () => {
+  it('has no placeholder text and is marked pending client approval', () => {
+    for (const languages of Object.values(PAGE_METADATA)) {
+      for (const entry of Object.values(languages)) {
+        expect(`${entry.title} ${entry.description}`).not.toMatch(
+          /placeholder|paikkamerkki|\[|TODO/i,
+        );
+        expect(entry.description.length).toBeGreaterThan(20);
+        expect(entry.description.length).toBeLessThanOrEqual(160);
+        expect(entry.copyStatus).toBe('pending-approval');
+      }
+    }
+  });
+});

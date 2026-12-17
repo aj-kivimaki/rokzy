@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { useCurrentLanguage } from '../../../i18n/useCurrentLanguage';
+import { useIsClient } from '../../../utils/useIsClient';
 import { pathFor } from '../../../routes/routeTable';
 import {
   CONTACT_FIELD_LIMITS,
@@ -47,7 +48,9 @@ export function ContactForm() {
   const formId = useId();
   const [searchParams, setSearchParams] = useSearchParams();
   const param = searchParams.get(CONTACT_SUBJECT_PARAM);
-  const subject = isContactSubjectId(param) ? param : '';
+  // Prerendered with no subject; `?subject=` is applied right after hydration.
+  const isClient = useIsClient();
+  const subject = isClient && isContactSubjectId(param) ? param : '';
 
   const [values, setValues] = useState(EMPTY_VALUES);
   const [errors, setErrors] = useState<ContactFieldErrors>({});

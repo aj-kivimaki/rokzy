@@ -66,4 +66,24 @@ describe('validateServices', () => {
       `Service "${b.id}": duplicate order ${a.order}`,
     ]);
   });
+
+  it('requires placeholder status when copy contains a placeholder marker', () => {
+    const [a] = fixtureServices as [ServiceItem];
+    const withMarker = (status?: 'ready' | 'placeholder'): ServiceItem => ({
+      ...a,
+      content: {
+        fi: {
+          ...a.content.fi!,
+          description: ['[PAIKKAMERKKI] Teksti tulossa.'],
+          contentStatus: status,
+        },
+        en: { ...a.content.en!, summary: '[PLACEHOLDER] Pending.', contentStatus: status },
+      },
+    });
+    const message = (language: string) =>
+      `Service "${a.id}": ${language} copy contains a placeholder marker but is not marked contentStatus 'placeholder'`;
+    expect(validateServices([withMarker()])).toEqual([message('fi'), message('en')]);
+    expect(validateServices([withMarker('ready')])).toEqual([message('fi'), message('en')]);
+    expect(validateServices([withMarker('placeholder')])).toEqual([]);
+  });
 });

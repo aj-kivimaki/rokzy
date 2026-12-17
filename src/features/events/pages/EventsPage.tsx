@@ -9,14 +9,20 @@ import { localizeAll } from '../../../data/content';
 import { useCurrentLanguage } from '../../../i18n/useCurrentLanguage';
 import { EventCard } from '../components/EventCard';
 import { events, type EventItem } from '../data/events';
-import { classifyEvents, todayInFinland } from '../eventDates';
+import { classifyEvents } from '../eventDates';
 import { EVENT_TAB_PARAM, parseEventTab, type EventTab } from '../eventTabs';
+import { useFinnishToday } from '../useFinnishToday';
+import { useIsClient } from '../../../utils/useIsClient';
 
 export default function EventsPage() {
   const { t } = useTranslation();
   const language = useCurrentLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
-  const urlTab = parseEventTab(searchParams.get(EVENT_TAB_PARAM));
+  // The prerendered page always shows Upcoming; `?tab=past` is applied right after
+  // hydration (see useIsClient).
+  const isClient = useIsClient();
+  const urlTab = isClient ? parseEventTab(searchParams.get(EVENT_TAB_PARAM)) : 'upcoming';
+  const today = useFinnishToday();
 
   // Local state responds instantly; the URL (`?tab=past`) is kept in sync so the tab
   // survives refresh and the back button. If the URL changes from outside (e.g. the
@@ -28,8 +34,9 @@ export default function EventsPage() {
     setSelected(urlTab);
   }
 
-  // Classified on every render: cheap, and always correct relative to today.
-  const { upcoming, past } = classifyEvents(events, todayInFinland());
+  // Classified on every render: cheap, and correct relative to today in the browser,
+  // even when the prerendered HTML is from an earlier build.
+  const { upcoming, past } = classifyEvents(events, today);
 
   const selectTab = (tab: EventTab) => {
     setSelected(tab);

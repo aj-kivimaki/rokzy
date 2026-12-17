@@ -6,12 +6,26 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# SPA fallback: direct navigation and refresh on nested routes serve index.html.
-# Real static files (assets, robots.txt, sitemap.xml) take precedence because force is false.
+# Every page is prerendered to its own HTML file (scripts/prerender.mjs), so there is
+# no SPA fallback. Netlify serves an existing file first ("shadowing": these rules are
+# not forced), e.g. /fi/tapahtumat → fi/tapahtumat.html. Anything that matches no file
+# gets the branded 404 page with a real HTTP 404 status, in the right language.
+# Order matters: the first matching rule wins. scripts/serve-dist.mjs mirrors these
+# rules for the e2e tests, and netlify/netlifyToml.test.ts checks them.
+[[redirects]]
+  from = "/fi/*"
+  to = "/fi/404.html"
+  status = 404
+
+[[redirects]]
+  from = "/en/*"
+  to = "/en/404.html"
+  status = 404
+
 [[redirects]]
   from = "/*"
-  to = "/index.html"
-  status = 200
+  to = "/404.html"
+  status = 404
 
 [[headers]]
   for = "/assets/*"
