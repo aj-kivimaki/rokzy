@@ -1,0 +1,12 @@
+.page {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-12) var(--space-4);
+}
+
+.title {
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}

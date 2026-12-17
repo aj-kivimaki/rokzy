@@ -1,0 +1,24 @@
+.list {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  color: var(--color-text);
+  background: transparent;
+  transition: color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .link:hover {
+    color: var(--color-accent-strong);
+  }
+}

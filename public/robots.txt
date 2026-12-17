@@ -1,0 +1,3 @@
+# TODO(SEO stage): add `Sitemap: https://<final-domain>/sitemap.xml` once the domain is confirmed.
+User-agent: *
+Allow: /

@@ -1,0 +1,50 @@
+/*
+ * Design tokens. Colour values are provisional and must be checked against the
+ * client's final logo and design material.
+ *
+ * Contrast on #000 (WCAG 2.2):
+ *   --color-accent        #8f3f63 ≈ 3.1:1 → decorative / large text / UI borders only
+ *   --color-accent-strong #c16b8c ≈ 5.7:1 → safe for normal-size text, hover, focus rings
+ */
+:root {
+  --color-background: #000000;
+  --color-surface: #0d0d0d;
+  --color-text: #ffffff;
+  --color-text-muted: #b3b3b3;
+  --color-border: #2a2a2a;
+  --color-accent: #8f3f63;
+  --color-accent-strong: #c16b8c;
+  --color-focus: var(--color-accent-strong);
+
+  --font-family-base: Helvetica, Arial, sans-serif;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: clamp(1.75rem, 4vw, 2.5rem);
+  --line-height-base: 1.6;
+  --letter-spacing-caps: 0.08em;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  --content-max-width: 72rem;
+  --radius-sm: 4px;
+
+  /* Fixed bottom navigation. Content gets this much bottom padding so it is never obscured. */
+  --bottom-bar-height: 4rem;
+  --footer-height: 5rem;
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* WCAG 2.5.8 minimum is 24px; we aim for the comfortable 44px. */
+  --touch-target: 2.75rem;
+
+  --transition-fast: 180ms ease;
+  --transition-page: 250ms ease-out;
+
+  --z-nav: 100;
+}

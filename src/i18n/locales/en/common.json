@@ -1,0 +1,38 @@
+{
+  "brand": {
+    "name": "ROKZY EVENTS",
+    "slogan": "[PLACEHOLDER] English slogan pending from client",
+    "logoPlaceholder": "Logo placeholder",
+    "homeLink": "ROKZY EVENTS – home"
+  },
+  "skipLink": "Skip to content",
+  "nav": {
+    "label": "Main navigation",
+    "events": "Events",
+    "services": "Services",
+    "company": "Company",
+    "contact": "Contact",
+    "privacy": "Privacy"
+  },
+  "menu": {
+    "open": "Open menu",
+    "close": "Close menu"
+  },
+  "language": {
+    "label": "Language",
+    "fi": "Suomi",
+    "en": "English"
+  },
+  "social": {
+    "label": "Social media"
+  },
+  "placeholder": {
+    "label": "Placeholder",
+    "pendingContent": "Content pending from the client."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you are looking for does not exist or has been moved.",
+    "homeLink": "Go to the home page"
+  }
+}

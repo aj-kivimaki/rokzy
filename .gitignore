@@ -1,0 +1,27 @@
+.DS_Store
+/pdfs
+
+# dependencies / build
+node_modules
+dist
+*.tsbuildinfo
+
+# tests
+coverage
+playwright-report
+test-results
+blob-report
+
+# env – never commit secrets
+.env
+.env.*
+!.env.example
+
+# netlify
+.netlify
+
+# editor / logs
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea

@@ -1,0 +1,38 @@
+{
+  "brand": {
+    "name": "ROKZY EVENTS",
+    "slogan": "ROKZY EVENTS – Tapahtumia, jotka tuntuu.",
+    "logoPlaceholder": "Logon paikkamerkki",
+    "homeLink": "ROKZY EVENTS – etusivu"
+  },
+  "skipLink": "Siirry sisältöön",
+  "nav": {
+    "label": "Päävalikko",
+    "events": "Tapahtumat",
+    "services": "Palvelut",
+    "company": "Yritys",
+    "contact": "Yhteydenotto",
+    "privacy": "Tietosuoja"
+  },
+  "menu": {
+    "open": "Avaa valikko",
+    "close": "Sulje valikko"
+  },
+  "language": {
+    "label": "Kieli",
+    "fi": "Suomi",
+    "en": "English"
+  },
+  "social": {
+    "label": "Sosiaalinen media"
+  },
+  "placeholder": {
+    "label": "Paikkamerkki",
+    "pendingContent": "Sisältö odottaa asiakkaan toimittamaa tekstiä."
+  },
+  "notFound": {
+    "title": "Sivua ei löytynyt",
+    "body": "Hakemaasi sivua ei ole olemassa tai se on siirretty.",
+    "homeLink": "Siirry etusivulle"
+  }
+}
