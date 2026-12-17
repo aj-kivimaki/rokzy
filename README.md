@@ -13,8 +13,10 @@ Requirements and plan: [`docs/`](docs/).
 > Contact form with Zod validation, Netlify Forms and Brevo notification and
 > confirmation emails (stage 3). Prerendered pages with per-page metadata, hreflang,
 > sitemap, real HTTP 404s and daily rebuilds (stage 4 P1, see
-> [`docs/SEO_and_Prerendering.md`](docs/SEO_and_Prerendering.md)). Client copy, logo
-> and images are still **placeholders**. Email sending is implemented and tested with mocks only. It is
+> [`docs/SEO_and_Prerendering.md`](docs/SEO_and_Prerendering.md)). The official logo
+> is integrated, with temporary favicons made from it (see
+> [`docs/Brand_Assets.md`](docs/Brand_Assets.md)). Client copy and images are still
+> **placeholders**. Email sending is implemented and tested with mocks only. It is
 > **not active** until the Brevo account, sending domain and Netlify environment
 > variables are set up (see [`netlify/functions/README.md`](netlify/functions/README.md)).
 
@@ -36,16 +38,17 @@ npm install
 npm run dev          # http://localhost:5173 — opens / which redirects to /fi or /en
 ```
 
-| Command             | What it does                                                                                         |
-| ------------------- | ---------------------------------------------------------------------------------------------------- |
-| `npm run dev`       | Vite dev server                                                                                      |
-| `npm run build`     | Type-check, client build, SSR build, then prerender all pages, 404s, sitemap and robots into `dist/` |
-| `npm run preview`   | Serve `dist/` like Netlify (real files, Pretty URLs, 404 rules, gzip) on port 4173                   |
-| `npm run typecheck` | TypeScript only                                                                                      |
-| `npm run lint`      | ESLint                                                                                               |
-| `npm run format`    | Prettier (write) · `format:check` to verify                                                          |
-| `npm test`          | Vitest unit + component tests (`test:watch` for watch mode)                                          |
-| `npm run test:e2e`  | Playwright; builds and serves the production bundle automatically                                    |
+| Command                | What it does                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| `npm run dev`          | Vite dev server                                                                                         |
+| `npm run build`        | Type-check, client build, SSR build, then prerender all pages, 404s, sitemap and robots into `dist/`    |
+| `npm run preview`      | Serve `dist/` like Netlify (real files, Pretty URLs, 404 rules, gzip) on port 4173                      |
+| `npm run typecheck`    | TypeScript only                                                                                         |
+| `npm run lint`         | ESLint                                                                                                  |
+| `npm run format`       | Prettier (write) · `format:check` to verify                                                             |
+| `npm test`             | Vitest unit + component tests (`test:watch` for watch mode)                                             |
+| `npm run test:e2e`     | Playwright; builds and serves the production bundle automatically                                       |
+| `npm run brand:assets` | Regenerate logo images, favicons and the Open Graph image from `brand/source/` (`-- --check` to verify) |
 
 `SITE_URL` (optional) sets the absolute origin used in canonical URLs, hreflang, Open
 Graph and the sitemap. On Netlify it defaults to the built-in `URL`; locally to
@@ -71,14 +74,17 @@ on staged files).
 ## Project structure
 
 ```text
-scripts/               prerender.mjs (build step), serve-dist.mjs (Netlify-like local server)
+brand/source/          client's original logo (not deployed)
+public/logos/          generated logo images and Open Graph image (plus favicon.ico, apple-touch-icon.png)
+scripts/               prerender.mjs (build step), serve-dist.mjs (Netlify-like local server),
+                       generate-brand-assets.mjs
 src/
 ├── App.tsx, main.tsx, bootstrap.tsx (hydrate or render), entry-server.tsx (prerender)
 ├── components/
 │   ├── layout/        SiteLayout, DesktopFooter, MobileBottomBar (+ dropdown menu)
 │   ├── navigation/    MainNav, LanguageSwitcher, SocialLinks, HomeLogoLink
 │   ├── content/       MediaCard, CardGrid, ImageFrame, DetailPage, EmptyState, ButtonLink
-│   └── shared/        Logo (placeholder), ContentPage, Tabs, PlaceholderPage, PlaceholderNotice
+│   └── shared/        Logo, ContentPage, Tabs, PlaceholderPage, PlaceholderNotice
 ├── features/
 │   ├── home/ events/ services/ company/ contact/ privacy/ notFound/
 │   │   ├── pages/       route components
@@ -86,6 +92,7 @@ src/
 │   │   └── data/        content data files (events, services, contact subjects)
 │   ├── events/eventDates.ts   date classification, sorting and formatting (pure)
 │   └── services/serviceOrder.ts
+├── brand/             brandAssets.json (logo asset config), logoAssets.ts
 ├── data/              shared content types, content helpers, validation, social links
 ├── i18n/              i18next setup, languages, locales/{fi,en}/common.json
 ├── routes/            routes.tsx, routeTable.ts (localised paths), slugTranslation.ts
@@ -200,7 +207,8 @@ is client-approved.
 ## Design tokens
 
 `src/styles/tokens.css` holds colours, type, spacing, bar heights and transitions.
-Colours are provisional until checked against the final logo. Contrast notes:
+Colours are provisional and unchanged since the logo was integrated (its rose is about
+`#783858`, see [`docs/Brand_Assets.md`](docs/Brand_Assets.md)). Contrast notes:
 
 - `--color-accent` `#8f3f63` is about 3.1:1 on black. Use it for decoration, borders
   and large text only.
@@ -236,10 +244,10 @@ exposed to client code. Nothing is needed for local development or tests.
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Meta descriptions**                | Drafted from the requirements specification and marked `pending-approval` in `src/seo/pageMetadata.ts`. Client to review.                                         |
 | **Production domain / www**          | Canonicals use Netlify's `URL` (or `SITE_URL`). Decide the domain and www vs apex, set it as Netlify's primary domain, and redeploy.                              |
-| **Open Graph image / favicon**       | None until the client supplies the logo. Browsers currently get a 404 for `/favicon.ico`.                                                                         |
+| **Favicon / vector logo**            | Temporary favicons use the whole emblem, which is not legible at 16–32 px. Ask the client for an official favicon or monogram and an SVG, AI or EPS logo source.  |
 | **Browser language detection**       | Only the _primary_ browser language is used, per spec. A visitor with `["sv", "en"]` gets Finnish. Alternative: the first supported language in the list.         |
 | **Email retention / privacy notice** | Retention periods for Netlify Forms submissions, mailbox copies, Brevo logs and delivery records are not decided. See `docs/Privacy_Contact_Form_Review.md`.      |
-| **Email logo / English slogan**      | No hosted logo yet, so emails show a text wordmark (`EMAIL_LOGO_URL` unset). Emails use the Finnish slogan in both languages until the English one is supplied.   |
+| **Email logo / English slogan**      | Text wordmark until `EMAIL_LOGO_URL` points to the hosted emblem (needs the production domain). Finnish slogan in both languages until the English one arrives.   |
 | **Company notification language**    | The notification is in Finnish, whatever language the visitor used.                                                                                               |
 | **Privacy link in main nav**         | Currently the last nav item. It could move to a secondary position.                                                                                               |
 | **Cookie banner**                    | Needs assessment against the final setup (Netlify Analytics, `localStorage` language preference). Not assumed unnecessary.                                        |
@@ -252,7 +260,7 @@ exposed to client code. Nothing is needed for local development or tests.
 
 Final domain and DNS · company notification email · Brevo account, sending-domain DNS
 and sender verification · official company
-details and privacy information · social media URLs · logo files · images · founder
+details and privacy information · social media URLs · official favicon and vector logo · images · founder
 portrait · Finnish and English copy · **English slogan** · Live & Lauteet copy · final
 contact-form subjects · first event name, image, date and teaser · privacy notice approval.
 

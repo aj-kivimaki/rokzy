@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGE } from '../brand/logoAssets';
 import { findBySlug } from '../data/content';
 import type { ContentImage } from '../data/types';
 import enCommon from '../i18n/locales/en/common.json';
@@ -44,7 +45,31 @@ export interface PageMeta {
     description?: string;
     url?: string;
     locale: string;
-    image?: { url: string; alt?: string };
+    image?: OgImage;
+  };
+}
+
+export interface OgImage {
+  /** Absolute URL. */
+  url: string;
+  alt?: string;
+  /** Pixel size and MIME type, when known (always for the default logo image). */
+  width?: number;
+  height?: number;
+  type?: string;
+}
+
+/**
+ * The logo emblem as the Open Graph image for pages without an image of their own.
+ * Language-neutral (no tagline), so it suits both Finnish and English pages.
+ */
+export function defaultOgImage(language: Language, siteUrl: string = SITE_URL): OgImage {
+  return {
+    url: `${siteUrl}${DEFAULT_OG_IMAGE.path}`,
+    alt: LOCALES[language].brand.logoAlt,
+    width: DEFAULT_OG_IMAGE.width,
+    height: DEFAULT_OG_IMAGE.height,
+    type: DEFAULT_OG_IMAGE.type,
   };
 }
 
@@ -142,7 +167,12 @@ export function getPageMeta(
       title,
       indexable: false,
       alternates: [],
-      og: { type: 'website', title, locale: OG_LOCALES[language] },
+      og: {
+        type: 'website',
+        title,
+        locale: OG_LOCALES[language],
+        image: defaultOgImage(language, siteUrl),
+      },
     };
   }
 
@@ -153,7 +183,7 @@ export function getPageMeta(
 
   let title: string;
   let description: string;
-  let image: PageMeta['og']['image'];
+  let image: OgImage = defaultOgImage(language, siteUrl);
   if (page.kind === 'page') {
     const metadata = PAGE_METADATA[page.page][language];
     title = withSiteName(metadata.title);
@@ -207,6 +237,12 @@ export function getRootMeta(siteUrl: string = SITE_URL): PageMeta {
     description: home.description,
     indexable: true,
     alternates: home.alternates,
-    og: { type: 'website', title: SITE_NAME, description: home.description, locale: OG_LOCALES.fi },
+    og: {
+      type: 'website',
+      title: SITE_NAME,
+      description: home.description,
+      locale: OG_LOCALES.fi,
+      image: defaultOgImage('fi', siteUrl),
+    },
   };
 }

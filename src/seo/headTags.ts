@@ -41,6 +41,9 @@ export function headTagsFor(meta: PageMeta): HeadTag[] {
   property('og:locale', meta.og.locale);
   property('og:image', meta.og.image?.url);
   property('og:image:alt', meta.og.image?.alt);
+  property('og:image:width', meta.og.image?.width?.toString());
+  property('og:image:height', meta.og.image?.height?.toString());
+  property('og:image:type', meta.og.image?.type);
   return tags;
 }
 

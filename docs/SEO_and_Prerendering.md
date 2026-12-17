@@ -103,7 +103,7 @@ duplicated.
 | `link rel=canonical`                  | Absolute, self-referencing, no trailing slash; indexable pages only                          |
 | `link rel=alternate hreflang`         | Only when **both** language versions exist **and** are indexable; `x-default` → `/` for home |
 | `og:title/description/url/locale/type/site_name` | Same values; `og:locale` `fi_FI` / `en_GB`                                        |
-| `og:image`                            | Detail pages with an image only. No site-wide image until the client supplies one           |
+| `og:image` (+ `:alt/:width/:height/:type`) | The page's own image on detail pages; otherwise the logo emblem (1200×630, see `docs/Brand_Assets.md`) |
 
 Language equivalence for hreflang uses the same function as the language switcher
 (`getAlternatePath`), so hreflang never points to a page that does not exist in the
