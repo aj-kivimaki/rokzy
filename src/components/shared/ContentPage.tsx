@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { useDocumentTitle } from '../../utils/useDocumentTitle';
 import styles from './ContentPage.module.css';
 
 interface ContentPageProps {
@@ -9,9 +8,8 @@ interface ContentPageProps {
   children?: ReactNode;
 }
 
-/** Standard page body: centred column, uppercase H1 and document title. */
+/** Standard page body: centred column and uppercase H1. Head metadata: see SiteLayout. */
 export function ContentPage({ title, before, children }: ContentPageProps) {
-  useDocumentTitle(title);
   return (
     <div className={styles.page}>
       {before}

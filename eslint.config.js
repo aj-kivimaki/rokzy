@@ -7,7 +7,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', 'playwright-report', 'test-results', 'docs']),
+  globalIgnores(['dist', 'dist-ssr', 'coverage', 'playwright-report', 'test-results', 'docs']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -25,7 +25,8 @@ export default defineConfig([
     },
   },
   {
-    files: ['**/*.test.{ts,tsx}', 'src/test/**', 'tests/**'],
+    // Not fast-refresh modules: tests, and the build-time prerender entry.
+    files: ['**/*.test.{ts,tsx}', 'src/test/**', 'tests/**', 'src/entry-server.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
   prettier,

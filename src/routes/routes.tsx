@@ -1,60 +1,73 @@
 import type { ComponentType } from 'react';
 import { redirect, type RouteObject } from 'react-router';
+import { todayInFinland } from '../features/events/eventDates';
 import { SiteLayout } from '../components/layout/SiteLayout';
 import HomePage from '../features/home/pages/HomePage';
 import NotFoundPage from '../features/notFound/pages/NotFoundPage';
 import i18n from '../i18n';
 import type { Language } from '../i18n/languages';
 import { detectInitialLanguage } from '../utils/languagePreference';
+import { languageRouteId, type LanguageRouteData, type PageRouteHandle } from './languageRoute';
 import { PAGE_SEGMENTS, pathFor, type PageKey } from './routeTable';
 
 /** Sets i18next to the route's language before anything renders. The URL is the source of truth. */
-async function applyLanguage(language: Language): Promise<null> {
+async function applyLanguage(language: Language): Promise<void> {
   if (i18n.language !== language) await i18n.changeLanguage(language);
-  return null;
 }
 
-/** Route-level code splitting. Home and 404 stay in the main bundle (first paint / fallbacks). */
-const lazyPage = (load: () => Promise<{ default: ComponentType }>) => async () => ({
-  Component: (await load()).default,
-});
+/**
+ * Route-level code splitting. Home and 404 stay in the main bundle (first paint /
+ * fallbacks). The lazily loaded pages are listed here explicitly; each route records
+ * its module in `handle.pageModule`, which the prerender uses to link the page's CSS
+ * and JS chunks from the Vite manifest (no unstyled flash before hydration).
+ */
+const pageModules = import.meta.glob<{ default: ComponentType }>([
+  '../features/events/pages/EventsPage.tsx',
+  '../features/events/pages/EventDetailPage.tsx',
+  '../features/services/pages/ServicesPage.tsx',
+  '../features/services/pages/ServiceDetailPage.tsx',
+  '../features/company/pages/CompanyPage.tsx',
+  '../features/contact/pages/ContactPage.tsx',
+  '../features/privacy/pages/PrivacyPage.tsx',
+]);
+
+function lazyPage(file: string) {
+  const load = pageModules[file];
+  if (!load) throw new Error(`Unknown page module ${file}`);
+  const handle: PageRouteHandle = { pageModule: file.replace(/^\.\.\//, 'src/') };
+  return { handle, lazy: async () => ({ Component: (await load()).default }) };
+}
 
 function languageRoutes(language: Language): RouteObject {
   const segment = (page: Exclude<PageKey, 'home'>) => PAGE_SEGMENTS[page][language];
 
   return {
+    id: languageRouteId(language),
     path: language,
-    loader: () => applyLanguage(language),
+    loader: async (): Promise<LanguageRouteData> => {
+      await applyLanguage(language);
+      return { today: todayInFinland() };
+    },
+    // The data depends only on the language, which never changes within this route
+    // (switching language mounts the other language route). Skipping revalidation keeps
+    // query-only navigations such as `?subject=` or `?tab=` instant. `today` only matters
+    // for hydration; afterwards pages use the browser's date (useFinnishToday).
+    shouldRevalidate: () => false,
     children: [
       { index: true, Component: HomePage },
-      {
-        path: segment('events'),
-        lazy: lazyPage(() => import('../features/events/pages/EventsPage')),
-      },
+      { path: segment('events'), ...lazyPage('../features/events/pages/EventsPage.tsx') },
       {
         path: `${segment('events')}/:slug`,
-        lazy: lazyPage(() => import('../features/events/pages/EventDetailPage')),
+        ...lazyPage('../features/events/pages/EventDetailPage.tsx'),
       },
-      {
-        path: segment('services'),
-        lazy: lazyPage(() => import('../features/services/pages/ServicesPage')),
-      },
+      { path: segment('services'), ...lazyPage('../features/services/pages/ServicesPage.tsx') },
       {
         path: `${segment('services')}/:slug`,
-        lazy: lazyPage(() => import('../features/services/pages/ServiceDetailPage')),
+        ...lazyPage('../features/services/pages/ServiceDetailPage.tsx'),
       },
-      {
-        path: segment('company'),
-        lazy: lazyPage(() => import('../features/company/pages/CompanyPage')),
-      },
-      {
-        path: segment('contact'),
-        lazy: lazyPage(() => import('../features/contact/pages/ContactPage')),
-      },
-      {
-        path: segment('privacy'),
-        lazy: lazyPage(() => import('../features/privacy/pages/PrivacyPage')),
-      },
+      { path: segment('company'), ...lazyPage('../features/company/pages/CompanyPage.tsx') },
+      { path: segment('contact'), ...lazyPage('../features/contact/pages/ContactPage.tsx') },
+      { path: segment('privacy'), ...lazyPage('../features/privacy/pages/PrivacyPage.tsx') },
       { path: '*', Component: NotFoundPage },
     ],
   };
@@ -75,7 +88,10 @@ export const routes: RouteObject[] = [
           // Paths outside /fi and /en: 404 in the visitor's likely language.
           {
             path: '*',
-            loader: () => applyLanguage(detectInitialLanguage()),
+            loader: async () => {
+              await applyLanguage(detectInitialLanguage());
+              return null;
+            },
             Component: NotFoundPage,
           },
         ],

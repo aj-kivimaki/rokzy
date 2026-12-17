@@ -3,18 +3,17 @@ import { Link } from 'react-router';
 import { Logo } from '../../../components/shared/Logo';
 import { useCurrentLanguage } from '../../../i18n/useCurrentLanguage';
 import { pathFor } from '../../../routes/routeTable';
-import { useDocumentTitle } from '../../../utils/useDocumentTitle';
 import styles from './NotFoundPage.module.css';
 
 /**
  * Branded 404. Links to the home page of the current language.
- * Note: as an SPA on Netlify this is served with HTTP 200; a real 404 status is
- * part of the SEO/prerendering stage.
+ * Netlify serves the prerendered `fi/404.html`, `en/404.html` or `404.html` with HTTP
+ * status 404 for unknown paths and slugs (see netlify.toml); the browser then renders
+ * this component for the actual URL.
  */
 export default function NotFoundPage() {
   const { t } = useTranslation();
   const language = useCurrentLanguage();
-  useDocumentTitle(t('notFound.title'));
 
   return (
     <section className={styles.page}>

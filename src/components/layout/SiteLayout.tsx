@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { useCurrentLanguage } from '../../i18n/useCurrentLanguage';
+import { applyHeadTags } from '../../seo/headTags';
+import { getPageMeta } from '../../seo/pageMeta';
 import { DesktopFooter } from './DesktopFooter';
 import { MobileBottomBar } from './MobileBottomBar';
 import styles from './SiteLayout.module.css';
@@ -14,6 +17,14 @@ export function SiteLayout() {
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const previousPath = useRef(pathname);
+  const language = useCurrentLanguage();
+
+  // Title, description, robots, canonical, hreflang and Open Graph for the current
+  // page. Prerendered pages already have the same tags; this keeps them correct after
+  // client-side navigation.
+  useEffect(() => {
+    applyHeadTags(getPageMeta(pathname, language));
+  }, [pathname, language]);
 
   // Move focus to the new page's content after client-side navigation so screen
   // reader and keyboard users start from the top of the new page.

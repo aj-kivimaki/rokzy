@@ -5,6 +5,7 @@ import { useCurrentLanguage } from '../../i18n/useCurrentLanguage';
 import { getLanguageSwitchTarget } from '../../routes/languageSwitchTarget';
 import { translateSlug } from '../../routes/slugTranslation';
 import { saveLanguage } from '../../utils/languagePreference';
+import { useIsClient } from '../../utils/useIsClient';
 import styles from './LanguageSwitcher.module.css';
 
 interface LanguageSwitcherProps {
@@ -20,6 +21,8 @@ export function LanguageSwitcher({ onSwitch }: LanguageSwitcherProps) {
   const { t } = useTranslation();
   const current = useCurrentLanguage();
   const { pathname, search } = useLocation();
+  // The query string is unknown to the prerendered HTML; carry it after hydration.
+  const carriedSearch = useIsClient() ? search : '';
 
   return (
     <ul className={styles.list} aria-label={t('language.label')}>
@@ -27,7 +30,7 @@ export function LanguageSwitcher({ onSwitch }: LanguageSwitcherProps) {
         <li key={language}>
           <Link
             className={styles.link}
-            to={getLanguageSwitchTarget(pathname, search, language, translateSlug)}
+            to={getLanguageSwitchTarget(pathname, carriedSearch, language, translateSlug)}
             hrefLang={language}
             lang={language}
             aria-current={language === current ? 'true' : undefined}

@@ -5,25 +5,21 @@ import { findBySlug } from '../../../data/content';
 import { useCurrentLanguage } from '../../../i18n/useCurrentLanguage';
 import NotFoundPage from '../../notFound/pages/NotFoundPage';
 import { events } from '../data/events';
-import {
-  formatEventDate,
-  formatEventTime,
-  isPastEvent,
-  todayInFinland,
-  visibleEvents,
-} from '../eventDates';
+import { formatEventDate, formatEventTime, isPastEvent, visibleEvents } from '../eventDates';
 import { eventsListPath } from '../eventTabs';
+import { useFinnishToday } from '../useFinnishToday';
 import styles from './EventDetailPage.module.css';
 
 /** Data-driven event page. Unknown, untranslated or draft slugs render the 404 page. */
 export default function EventDetailPage() {
   const { t } = useTranslation();
   const language = useCurrentLanguage();
+  const today = useFinnishToday();
   const entry = findBySlug(visibleEvents(events), language, useParams().slug);
   if (!entry) return <NotFoundPage />;
 
   const { item, text } = entry;
-  const backTab = isPastEvent(item, todayInFinland()) ? 'past' : 'upcoming';
+  const backTab = isPastEvent(item, today) ? 'past' : 'upcoming';
 
   const facts = [
     {

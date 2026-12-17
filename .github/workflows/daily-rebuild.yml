@@ -1,0 +1,39 @@
+name: Daily rebuild
+
+# Rebuilds the production site once a day so the prerendered events listing moves
+# events from "upcoming" to "past" after their date. (The browser already re-classifies
+# events on every visit; this keeps the static HTML, which search engines read, fresh.)
+#
+# Requires a Netlify build hook stored as the repository secret NETLIFY_BUILD_HOOK_URL.
+# Setup: README.md → "Daily rebuild". Without the secret the job only logs a warning.
+
+on:
+  schedule:
+    # 22:05 UTC = 00:05 in Finland in winter (EET), 01:05 in summer (EEST).
+    - cron: '5 22 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: daily-rebuild
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    name: Trigger Netlify production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the Netlify build hook
+        env:
+          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
+        run: |
+          if [ -z "$NETLIFY_BUILD_HOOK_URL" ]; then
+            echo "::warning::NETLIFY_BUILD_HOOK_URL is not set; skipping the daily rebuild. See README.md → Daily rebuild."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 --retry 3 --retry-all-errors \
+            -X POST -d '{}' \
+            "$NETLIFY_BUILD_HOOK_URL?trigger_title=Daily+rebuild+(GitHub+Actions)"
+          echo "Netlify build triggered."

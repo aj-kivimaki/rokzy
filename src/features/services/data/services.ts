@@ -24,7 +24,8 @@ export interface ServiceItem extends ContentItem<ServiceContent> {
  * Live & Lauteet: the summary and facts restate the concept from the approved
  * requirements specification (Finnish wording is ours, pending client review).
  * The full description and the image are pending from the client and are marked as
- * placeholders. Do not add prices, availability, durations or other details here
+ * placeholders, and both languages carry `contentStatus: 'placeholder'` (noindex, not in
+ * the sitemap). Switch to `ready` once the client approves the copy. Do not add prices, availability, durations or other details here
  * until the client supplies them.
  */
 export const services: readonly ServiceItem[] = [
@@ -37,6 +38,7 @@ export const services: readonly ServiceItem[] = [
     },
     content: {
       fi: {
+        contentStatus: 'placeholder',
         slug: 'live-ja-lauteet',
         name: 'Live & Lauteet',
         summary:
@@ -51,6 +53,7 @@ export const services: readonly ServiceItem[] = [
         ],
       },
       en: {
+        contentStatus: 'placeholder',
         slug: 'live-and-lauteet',
         name: 'Live & Lauteet',
         summary:

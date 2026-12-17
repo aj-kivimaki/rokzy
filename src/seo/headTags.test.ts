@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { applyHeadTags, PAGE_META_ATTRIBUTE, renderHeadTags } from './headTags';
+import type { PageMeta } from './pageMeta';
+
+const indexable: PageMeta = {
+  kind: 'page',
+  language: 'en',
+  title: 'Events & more | ROKZY EVENTS',
+  description: 'Say "hello" <now>',
+  indexable: true,
+  canonical: 'https://example.test/en/events',
+  alternates: [
+    { hrefLang: 'fi', href: 'https://example.test/fi/tapahtumat' },
+    { hrefLang: 'en', href: 'https://example.test/en/events' },
+  ],
+  og: {
+    type: 'website',
+    title: 'Events & more | ROKZY EVENTS',
+    description: 'Say "hello" <now>',
+    url: 'https://example.test/en/events',
+    locale: 'en_GB',
+    image: { url: 'https://example.test/images/a.webp', alt: 'A' },
+  },
+};
+
+const noindex: PageMeta = {
+  kind: 'notFound',
+  language: 'fi',
+  title: 'Sivua ei löytynyt | ROKZY EVENTS',
+  indexable: false,
+  alternates: [],
+  og: { type: 'website', title: 'Sivua ei löytynyt | ROKZY EVENTS', locale: 'fi_FI' },
+};
+
+describe('renderHeadTags', () => {
+  it('renders title, description, canonical, hreflang and Open Graph with escaping', () => {
+    const html = renderHeadTags(indexable);
+    expect(html).toContain('<title>Events &amp; more | ROKZY EVENTS</title>');
+    expect(html).toContain(
+      `<meta ${PAGE_META_ATTRIBUTE} name="description" content="Say &quot;hello&quot; &lt;now&gt;" />`,
+    );
+    expect(html).toContain(
+      '<link data-page-meta rel="canonical" href="https://example.test/en/events" />',
+    );
+    expect(html).toContain(
+      '<link data-page-meta rel="alternate" hreflang="fi" href="https://example.test/fi/tapahtumat" />',
+    );
+    expect(html).toContain('property="og:image" content="https://example.test/images/a.webp"');
+    expect(html).toContain('property="og:locale" content="en_GB"');
+    expect(html).not.toContain('robots');
+  });
+
+  it('renders noindex pages without canonical, hreflang or description', () => {
+    const html = renderHeadTags(noindex);
+    expect(html).toContain('<meta data-page-meta name="robots" content="noindex" />');
+    expect(html).not.toMatch(/canonical|hreflang|name="description"|og:url/);
+  });
+});
+
+describe('applyHeadTags', () => {
+  it('replaces managed tags, leaves other head content alone and is idempotent', () => {
+    const untouched = document.createElement('meta');
+    untouched.setAttribute('name', 'theme-color');
+    document.head.append(untouched);
+
+    applyHeadTags(indexable);
+    applyHeadTags(indexable);
+    expect(document.title).toBe(indexable.title);
+    expect(document.head.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
+    expect(document.head.querySelectorAll('link[rel="alternate"]')).toHaveLength(2);
+
+    applyHeadTags(noindex);
+    expect(document.title).toBe(noindex.title);
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(document.head.querySelector('link[rel="alternate"]')).toBeNull();
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex',
+    );
+    expect(document.head.contains(untouched)).toBe(true);
+    untouched.remove();
+  });
+});
