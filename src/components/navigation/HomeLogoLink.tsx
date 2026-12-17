@@ -10,7 +10,7 @@ export function HomeLogoLink() {
   const language = useCurrentLanguage();
   return (
     <Link to={pathFor(language, 'home')} className={styles.link} aria-label={t('brand.homeLink')}>
-      <Logo size="small" />
+      <Logo size="small" decorative />
     </Link>
   );
 }

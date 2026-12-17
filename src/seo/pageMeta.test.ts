@@ -155,6 +155,40 @@ describe('detail pages', () => {
   });
 });
 
+describe('Open Graph image', () => {
+  const logo = (alt: string) => ({
+    url: `${SITE}/logos/rokzy-events-og.jpg`,
+    alt,
+    width: 1200,
+    height: 630,
+    type: 'image/jpeg',
+  });
+
+  it('uses the logo emblem, with localised alt text, for pages without their own image', () => {
+    expect(meta('/fi/palvelut').og.image).toEqual(logo('ROKZY EVENTS -logo'));
+    expect(meta('/en/events').og.image).toEqual(logo('ROKZY EVENTS logo'));
+    expect(meta('/en').og.image).toEqual(logo('ROKZY EVENTS logo'));
+    expect(meta('/en/nope').og.image).toEqual(logo('ROKZY EVENTS logo'));
+    expect(getRootMeta(SITE).og.image).toEqual(logo('ROKZY EVENTS -logo'));
+  });
+
+  it('uses the logo for detail pages without an image', () => {
+    const imageless: ServiceItem = {
+      id: 'plain',
+      order: 10,
+      content: { fi: { slug: 'pelkka', name: 'Pelkkä', summary: 'Kuvaton.' } },
+    };
+    data.services = [...data.services, imageless];
+    expect(meta('/fi/palvelut/pelkka').og.image).toEqual(logo('ROKZY EVENTS -logo'));
+  });
+
+  it('is an absolute URL on the configured site', () => {
+    expect(getPageMeta('/fi', 'fi', 'https://rokzy.example').og.image?.url).toBe(
+      'https://rokzy.example/logos/rokzy-events-og.jpg',
+    );
+  });
+});
+
 describe('404 metadata', () => {
   it('uses the path language, or the fallback outside /fi and /en', () => {
     expect(meta('/en/nope/deeper')).toMatchObject({

@@ -1,0 +1,26 @@
+{
+  "source": {
+    "file": "brand/source/rokzy-events-logo.png",
+    "sha256": "65cefccd869fcb115071e6ca16bf41b535c6c3a9d796b688dbd0a2c888306956",
+    "width": 1024,
+    "height": 1024
+  },
+  "background": "#010101",
+  "emblem": {
+    "crop": { "left": 25, "top": 124, "width": 974, "height": 578 },
+    "basePath": "/logos/rokzy-events-emblem",
+    "widths": [160, 240, 320, 480, 640, 974],
+    "defaultWidth": 480
+  },
+  "openGraph": {
+    "path": "/logos/rokzy-events-og.jpg",
+    "width": 1200,
+    "height": 630,
+    "emblemWidth": 880
+  },
+  "icons": {
+    "favicon": { "path": "/favicon.ico", "sizes": [16, 32, 48] },
+    "appleTouch": { "path": "/apple-touch-icon.png", "size": 180 },
+    "png": [{ "path": "/logos/icon-192.png", "size": 192 }]
+  }
+}

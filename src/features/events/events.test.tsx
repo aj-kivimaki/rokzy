@@ -167,7 +167,8 @@ describe('event detail page', () => {
       'href',
       '/fi/tapahtumat',
     );
-    expect(document.title).toBe('soon FI | ROKZY EVENTS');
+    // Set by SiteLayout in an effect, which can run after the heading is committed.
+    await waitFor(() => expect(document.title).toBe('soon FI | ROKZY EVENTS'));
   });
 
   it('renders the English content in English', async () => {

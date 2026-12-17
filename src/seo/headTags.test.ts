@@ -50,6 +50,29 @@ describe('renderHeadTags', () => {
     expect(html).not.toContain('robots');
   });
 
+  it('renders Open Graph image dimensions and type when known', () => {
+    const html = renderHeadTags({
+      ...indexable,
+      og: {
+        ...indexable.og,
+        image: {
+          url: 'https://example.test/logos/og.jpg',
+          alt: 'Logo',
+          width: 1200,
+          height: 630,
+          type: 'image/jpeg',
+        },
+      },
+    });
+    expect(html).toContain('property="og:image" content="https://example.test/logos/og.jpg"');
+    expect(html).toContain('property="og:image:alt" content="Logo"');
+    expect(html).toContain('property="og:image:width" content="1200"');
+    expect(html).toContain('property="og:image:height" content="630"');
+    expect(html).toContain('property="og:image:type" content="image/jpeg"');
+    // Content images have no known dimensions; nothing is guessed.
+    expect(renderHeadTags(indexable)).not.toMatch(/og:image:(width|height|type)/);
+  });
+
   it('renders noindex pages without canonical, hreflang or description', () => {
     const html = renderHeadTags(noindex);
     expect(html).toContain('<meta data-page-meta name="robots" content="noindex" />');
