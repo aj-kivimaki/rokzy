@@ -10,3 +10,11 @@
   letter-spacing: var(--letter-spacing-caps);
   text-transform: uppercase;
 }
+
+.page > .title {
+  margin-bottom: var(--space-8);
+}
+
+.page > :first-child:not(.title) {
+  margin-bottom: var(--space-6);
+}

@@ -8,9 +8,11 @@ application, deployed to Netlify.
 
 Requirements and plan: [`docs/`](docs/).
 
-> **Status: technical foundation (stage 1).** Routing, language handling, layout and
-> navigation are in place. All page content is **placeholder**. No client copy, logo,
-> images or social links have been added yet.
+> **Status: stage 2 (events and services).** Routing, language handling, layout and
+> navigation (stage 1), plus the events and services content system: data models, cards,
+> listing pages, events tabs with automatic date classification, detail page templates
+> and the Live & Lauteet service with its contact CTA. Client copy, logo and images are
+> still **placeholders**.
 
 ## Tech stack
 
@@ -65,12 +67,16 @@ src/
 ├── components/
 │   ├── layout/        SiteLayout, DesktopFooter, MobileBottomBar (+ dropdown menu)
 │   ├── navigation/    MainNav, LanguageSwitcher, SocialLinks, HomeLogoLink
-│   └── shared/        Logo (placeholder), PlaceholderPage, PlaceholderNotice
+│   ├── content/       MediaCard, CardGrid, ImageFrame, DetailPage, EmptyState, ButtonLink
+│   └── shared/        Logo (placeholder), ContentPage, Tabs, PlaceholderPage, PlaceholderNotice
 ├── features/
 │   ├── home/ events/ services/ company/ contact/ privacy/ notFound/
-│   │   ├── pages/     route components
-│   │   └── data/      content data files (events, services)
-├── data/              shared content types, social links
+│   │   ├── pages/       route components
+│   │   ├── components/  feature components (EventCard, ServiceCard, ContactSubjectField)
+│   │   └── data/        content data files (events, services, contact subjects)
+│   ├── events/eventDates.ts   date classification, sorting and formatting (pure)
+│   └── services/serviceOrder.ts
+├── data/              shared content types, content helpers, validation, social links
 ├── i18n/              i18next setup, languages, locales/{fi,en}/common.json
 ├── routes/            routes.tsx, routeTable.ts (localised paths), slugTranslation.ts
 ├── styles/            tokens.css (design tokens), global.css
@@ -102,19 +108,48 @@ netlify/functions/     (form/email stage, see its README)
 
 ## Content
 
-Content lives in data files, not components:
+Content lives in data files, not components. Adding an event or service is a data
+change only.
 
-- `src/features/events/data/events.ts`: `EventItem[]`: per-language slug and name,
-  image (with per-language alt and optional `objectPosition` for 16:9 cropping),
-  ISO date and teaser.
-- `src/features/services/data/services.ts`: `ServiceItem[]`, with `order` for the
-  client-defined order.
-- `src/data/socialLinks.ts`: social profiles. Icons render only when entries exist.
+### Model
+
+Every item (`ContentItem` in `src/data/types.ts`) has a language-independent `id`, an
+optional main `image` (`src`, per-language `alt`, optional `objectPosition` for 16:9
+cropping), an optional `gallery`, and a `content` block **per language**:
+`{ slug, name, summary, description? }`. A language block may be left out. The item
+then does not exist in that language: its URL is a 404, and the language switcher goes
+to that language's home page.
+
+- **Events** (`src/features/events/data/events.ts`): `date` (`YYYY-MM-DD`, Finnish
+  time), optional `time` (`HH:MM`), optional `status: 'draft'` (hidden everywhere), and
+  per language `location` and optional `links`.
+- **Services** (`src/features/services/data/services.ts`): `order` (display order,
+  ascending, unique), optional `cta` (`label` per language and a `contactSubject`), and
+  per language optional `facts` (supporting info shown as a description list).
+- **Contact subjects** (`src/features/contact/data/contactSubjects.ts`): ids used in
+  `?subject=<id>`. The Live & Lauteet CTA links to `/fi/yhteydenotto?subject=live-lauteet`.
+- `src/data/validateContent.ts` checks ids, slugs, alt text, dates, times, orders and
+  CTA labels. A unit test runs it against the real data, so invalid content fails CI.
 - UI strings: `src/i18n/locales/{fi,en}/common.json`. A unit test enforces that both
   languages define the same keys. There is no silent fallback to Finnish.
 
-Both data arrays are **deliberately empty**. Add entries only with client-approved
-content.
+### Event dates
+
+An event is **upcoming** if its date is today or later in **Finnish time**
+(`Europe/Helsinki`), and **past** otherwise. "Today" is computed as a calendar date in
+Helsinki and compared as a string, so the visitor's timezone never matters. Upcoming
+events are sorted nearest first and past events most recent first (by date, then time).
+The selected tab is kept in the URL (`?tab=past`).
+
+### Current data
+
+`events` is **deliberately empty**. `services` contains Live & Lauteet: the summary and
+facts restate the concept from the requirements specification (the Finnish wording is
+ours and needs client review). The full description is a marked `[PLACEHOLDER]`, and
+there is no image yet, so a marked placeholder frame renders. Add content only when it
+is client-approved.
+
+- `src/data/socialLinks.ts`: social profiles. Icons render only when entries exist.
 
 ## Design tokens
 
@@ -136,16 +171,18 @@ committed or exposed to client code.
 
 ## Open decisions
 
-| Decision                            | Current behaviour / proposal                                                                                                                                                                                                                                                                                         |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **SPA indexability / prerendering** | Not done yet. Every route currently serves the same `index.html` (one `<title>`, HTTP 200 for 404s). Proposal for the SEO stage: build-time static prerender of the 16 known routes, each with its own title, description, canonical, hreflang and OG tags, plus a real `404.html`. Evaluate before considering SSR. |
-| **Browser language detection**      | Only the _primary_ browser language is used, per spec. A visitor with `["sv", "en"]` gets Finnish. Alternative: the first supported language in the list.                                                                                                                                                            |
-| **Email provider**                  | Not selected. The function will use a provider adapter interface (see `netlify/functions/README.md`).                                                                                                                                                                                                                |
-| **Idempotency storage**             | Depends on the provider (native idempotency keys vs. Netlify Blobs).                                                                                                                                                                                                                                                 |
-| **Privacy link in main nav**        | Currently the last nav item. It could move to a secondary position.                                                                                                                                                                                                                                                  |
-| **Cookie banner**                   | Needs assessment against the final setup (Netlify Analytics, `localStorage` language preference). Not assumed unnecessary.                                                                                                                                                                                           |
-| **React Router major version**      | On 7.x: RR 8 requires Node ≥ 22.22 and local Node is 22.20. Upgrading is a small change once Node is updated.                                                                                                                                                                                                        |
-| **UI microcopy**                    | Nav labels, 404 text, menu labels etc. are provisional and need client review.                                                                                                                                                                                                                                       |
+| Decision                               | Current behaviour / proposal                                                                                                                                                                                                                                                                                         |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SPA indexability / prerendering**    | Not done yet. Every route currently serves the same `index.html` (one `<title>`, HTTP 200 for 404s). Proposal for the SEO stage: build-time static prerender of the 16 known routes, each with its own title, description, canonical, hreflang and OG tags, plus a real `404.html`. Evaluate before considering SSR. |
+| **Browser language detection**         | Only the _primary_ browser language is used, per spec. A visitor with `["sv", "en"]` gets Finnish. Alternative: the first supported language in the list.                                                                                                                                                            |
+| **Email provider**                     | Not selected. The function will use a provider adapter interface (see `netlify/functions/README.md`).                                                                                                                                                                                                                |
+| **Idempotency storage**                | Depends on the provider (native idempotency keys vs. Netlify Blobs).                                                                                                                                                                                                                                                 |
+| **Privacy link in main nav**           | Currently the last nav item. It could move to a secondary position.                                                                                                                                                                                                                                                  |
+| **Cookie banner**                      | Needs assessment against the final setup (Netlify Analytics, `localStorage` language preference). Not assumed unnecessary.                                                                                                                                                                                           |
+| **React Router major version**         | On 7.x: RR 8 requires Node ≥ 22.22 and local Node is 22.20. Upgrading is a small change once Node is updated.                                                                                                                                                                                                        |
+| **Contact subject on language switch** | The switcher keeps the path only, so `?subject=` (and `?tab=past`) are dropped when switching language. Could be preserved in the contact-form stage.                                                                                                                                                                |
+| **Multi-day events**                   | Events have a single date. If multi-day events are needed, add an optional `endDate` and classify on it.                                                                                                                                                                                                             |
+| **UI microcopy**                       | Nav labels, 404 text, menu labels etc. are provisional and need client review.                                                                                                                                                                                                                                       |
 
 ## Open items from the client
 
@@ -156,11 +193,10 @@ contact-form subjects · first event name, image, date and teaser · privacy not
 
 ## Next stages
 
-1. Shared UI: event/service cards, listing/detail templates, events tabs with date
-   classification.
-2. Pages: home, events and first teaser, services and Live & Lauteet, company,
-   privacy structure.
-3. Contact form (Zod, Netlify Forms, honeypot, subject preselection) and the sender
-   confirmation function.
+1. ~~Shared UI: event/service cards, listing/detail templates, events tabs with date
+   classification.~~ Done in stage 2, together with services and Live & Lauteet.
+2. Pages: home, first event teaser (data only), company, privacy structure.
+3. Contact form (Zod, Netlify Forms, honeypot) and the sender confirmation function.
+   The subject select with `?subject=` preselection already exists.
 4. Quality: SEO and prerendering, accessibility audit, image pipeline, Netlify
    Analytics, Lighthouse.

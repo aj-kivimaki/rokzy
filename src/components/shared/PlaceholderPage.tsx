@@ -1,6 +1,5 @@
-import { useDocumentTitle } from '../../utils/useDocumentTitle';
+import { ContentPage } from './ContentPage';
 import { PlaceholderNotice } from './PlaceholderNotice';
-import styles from './PlaceholderPage.module.css';
 
 interface PlaceholderPageProps {
   title: string;
@@ -8,11 +7,9 @@ interface PlaceholderPageProps {
 
 /** Temporary page body used until each page's real content stage. */
 export function PlaceholderPage({ title }: PlaceholderPageProps) {
-  useDocumentTitle(title);
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>{title}</h1>
+    <ContentPage title={title}>
       <PlaceholderNotice />
-    </div>
+    </ContentPage>
   );
 }

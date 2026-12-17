@@ -1,0 +1,4 @@
+.empty {
+  padding: var(--space-4) 0;
+  color: var(--color-text-muted);
+}

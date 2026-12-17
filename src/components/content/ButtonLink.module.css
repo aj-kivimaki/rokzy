@@ -1,0 +1,27 @@
+/* Primary call-to-action link styled as a button. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  min-height: var(--touch-target);
+  padding: var(--space-3) var(--space-8);
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  color: var(--color-text);
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  text-decoration: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .button:hover {
+    background: var(--color-background);
+    border-color: var(--color-accent-strong);
+    color: var(--color-accent-strong);
+  }
+}

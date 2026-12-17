@@ -1,18 +1,18 @@
+import { findBySlug, localize } from '../data/content';
+import type { ContentItem, LocalizedContent } from '../data/types';
 import { events } from '../features/events/data/events';
+import { visibleEvents } from '../features/events/eventDates';
 import { services } from '../features/services/data/services';
-import type { ContentItem } from '../data/types';
-import type { Language } from '../i18n/languages';
 import type { CollectionKey, SlugTranslator } from './routeTable';
 
-const collections: Record<CollectionKey, readonly ContentItem[]> = { events, services };
+// Draft events are excluded, so the language switcher never links to them.
+const collections: Record<CollectionKey, () => readonly ContentItem<LocalizedContent>[]> = {
+  events: () => visibleEvents(events),
+  services: () => services,
+};
 
-export function findBySlug<T extends ContentItem>(
-  items: readonly T[],
-  language: Language,
-  slug: string | undefined,
-): T | undefined {
-  return slug === undefined ? undefined : items.find((item) => item.slug[language] === slug);
-}
-
-export const translateSlug: SlugTranslator = (collection, slug, from, to) =>
-  findBySlug(collections[collection], from, slug)?.slug[to] ?? null;
+/** Equivalent slug in `to`, or `null` when the item is unknown or not translated. */
+export const translateSlug: SlugTranslator = (collection, slug, from, to) => {
+  const match = findBySlug(collections[collection](), from, slug);
+  return (match && localize(match.item, to)?.text.slug) ?? null;
+};

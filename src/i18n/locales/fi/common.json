@@ -34,5 +34,30 @@
     "title": "Sivua ei löytynyt",
     "body": "Hakemaasi sivua ei ole olemassa tai se on siirretty.",
     "homeLink": "Siirry etusivulle"
+  },
+  "events": {
+    "tabsLabel": "Tapahtumat ajankohdan mukaan",
+    "upcoming": "Tulevat",
+    "past": "Menneet",
+    "emptyUpcoming": "Tulevia tapahtumia ei ole juuri nyt. Uudet tapahtumat julkaistaan tällä sivulla.",
+    "emptyPast": "Menneitä tapahtumia ei vielä ole.",
+    "backToList": "Kaikki tapahtumat",
+    "date": "Päivämäärä",
+    "time": "Aika",
+    "timeValue": "klo {{time}}",
+    "location": "Paikka",
+    "links": "Linkit"
+  },
+  "services": {
+    "empty": "Palveluita ei ole vielä julkaistu.",
+    "backToList": "Kaikki palvelut"
+  },
+  "contact": {
+    "subjectLabel": "Aihe",
+    "subjectPrompt": "Valitse aihe"
+  },
+  "content": {
+    "gallery": "Kuvat",
+    "imagePending": "Kuva tulossa"
   }
 }

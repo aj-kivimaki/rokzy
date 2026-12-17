@@ -1,7 +1,14 @@
 import { useTranslation } from 'react-i18next';
-import { PlaceholderPage } from '../../../components/shared/PlaceholderPage';
+import { ContentPage } from '../../../components/shared/ContentPage';
+import { PlaceholderNotice } from '../../../components/shared/PlaceholderNotice';
+import { ContactSubjectField } from '../components/ContactSubjectField';
 
 export default function ContactPage() {
   const { t } = useTranslation();
-  return <PlaceholderPage title={t('nav.contact')} />;
+  return (
+    <ContentPage title={t('nav.contact')}>
+      <ContactSubjectField />
+      <PlaceholderNotice />
+    </ContentPage>
+  );
 }

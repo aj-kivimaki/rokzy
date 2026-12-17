@@ -3,17 +3,49 @@ import type { Language } from '../i18n/languages';
 /** A value supplied separately for each site language. */
 export type Localized<T> = Record<Language, T>;
 
+/**
+ * A value that may be missing for some languages. Used for content items that might
+ * not be translated: an item without a block for a language does not exist in that
+ * language (its URL is a 404, and the language switcher falls back to the home page).
+ */
+export type Translations<T> = Partial<Localized<T>>;
+
 export interface ContentImage {
   /** Path under /public, e.g. `/images/events/example.webp`. */
   src: string;
-  alt: Localized<string>;
-  /** CSS object-position for per-image cropping of 16:9 cards, e.g. `50% 30%`. */
+  /** Required for every language the item is published in (enforced by `validateContent`). */
+  alt: Translations<string>;
+  /** CSS object-position for per-image cropping of 16:9 frames, e.g. `50% 30%`. */
   objectPosition?: string;
 }
 
-export interface ContentItem {
-  /** URL slug per language. May be identical in both languages. */
-  slug: Localized<string>;
-  name: Localized<string>;
-  image: ContentImage;
+/** Per-language text shared by every content type. */
+export interface LocalizedContent {
+  /** URL slug: lowercase letters, digits and hyphens. May be identical in both languages. */
+  slug: string;
+  name: string;
+  /** Short description for cards and as the detail page lead when there is no description. */
+  summary: string;
+  /** Full description, one string per paragraph. */
+  description?: readonly string[];
+}
+
+export interface ContentItem<T extends LocalizedContent = LocalizedContent> {
+  /** Stable, language-independent identifier. */
+  id: string;
+  content: Translations<T>;
+  /** Main image. While a client image is pending, a marked placeholder frame is rendered. */
+  image?: ContentImage;
+  gallery?: readonly ContentImage[];
+}
+
+export interface ExternalLink {
+  label: string;
+  url: string;
+}
+
+/** A labelled piece of supporting information, rendered as a description list. */
+export interface ContentFact {
+  label: string;
+  value: string;
 }

@@ -34,5 +34,30 @@
     "title": "Page not found",
     "body": "The page you are looking for does not exist or has been moved.",
     "homeLink": "Go to the home page"
+  },
+  "events": {
+    "tabsLabel": "Events by date",
+    "upcoming": "Upcoming",
+    "past": "Past",
+    "emptyUpcoming": "There are no upcoming events right now. New events will be published on this page.",
+    "emptyPast": "There are no past events yet.",
+    "backToList": "All events",
+    "date": "Date",
+    "time": "Time",
+    "timeValue": "{{time}}",
+    "location": "Location",
+    "links": "Links"
+  },
+  "services": {
+    "empty": "No services have been published yet.",
+    "backToList": "All services"
+  },
+  "contact": {
+    "subjectLabel": "Subject",
+    "subjectPrompt": "Choose a subject"
+  },
+  "content": {
+    "gallery": "Images",
+    "imagePending": "Image coming soon"
   }
 }
