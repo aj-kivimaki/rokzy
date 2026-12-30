@@ -41,6 +41,8 @@ function gate() {
 /** Provider that accepts by default; queued handlers take over individual sends. */
 function scriptedProvider() {
   const calls: EmailKind[] = [];
+  /** Submission ids in the order their notifications reached the provider. */
+  const notified: string[] = [];
   const next: Record<EmailKind, Array<() => Promise<SendResult>>> = {
     notification: [],
     confirmation: [],
@@ -51,11 +53,14 @@ function scriptedProvider() {
         ? 'notification'
         : 'confirmation';
       calls.push(kind);
+      if (kind === 'notification') {
+        notified.push(/Viite \(Netlify Forms\): (\S+)/.exec(message.text)![1]!);
+      }
       const handler = next[kind].shift();
       return handler ? handler() : { messageId: `<${kind}-${calls.length}@test>` };
     },
   };
-  return { provider, calls, next };
+  return { provider, calls, notified, next };
 }
 
 let blobs: Awaited<ReturnType<typeof startLocalBlobs>>;
@@ -73,7 +78,7 @@ describe.each([
   function setup(wrap: (store: DeliveryStore) => DeliveryStore = (store) => store) {
     const store = wrap(createStore());
     const logger = createTestLogger();
-    const { provider, calls, next } = scriptedProvider();
+    const { provider, calls, notified, next } = scriptedProvider();
     let now = START;
     const deps: DeliveryDeps = {
       store,
@@ -85,6 +90,7 @@ describe.each([
       store,
       logger,
       calls,
+      notified,
       next,
       deps,
       advance: (ms: number) => (now = new Date(now.getTime() + ms)),
@@ -217,6 +223,140 @@ describe.each([
       expect((await retryPendingSubmissions(t.deps)).expired).toBe(1);
       expect(await t.store.listPendingIds()).toEqual([]);
       expect(t.events('email.abandoned')).toHaveLength(0);
+    });
+  });
+
+  describe('retry order and overlapping retry runs', () => {
+    const pend = (t: ReturnType<typeof setup>, id: string, receivedAt: Date) =>
+      t.store.savePendingIfNew(id, {
+        receivedAt: receivedAt.toISOString(),
+        submission: SUBMISSION,
+      });
+    const at = (hoursBefore: number) => new Date(START.getTime() - hoursBefore * 60 * 60 * 1000);
+
+    it('retries oldest first with the id as tie-breaker, whatever order the store lists', async () => {
+      const t = setup();
+      // Neither insertion order nor key order matches age.
+      await pend(t, 'a-new', at(0));
+      await pend(t, 'c-tie', at(3));
+      await pend(t, 'z-old', at(2));
+      await pend(t, 'b-tie', at(3));
+      await pend(t, 'm-mid', at(1));
+
+      const result = await retryPendingSubmissions(t.deps);
+
+      expect(result).toEqual({ processed: 5, completed: 5, expired: 0, deferred: 0 });
+      expect(t.notified).toEqual(['b-tie', 'c-tie', 'z-old', 'm-mid', 'a-new']);
+      expect(await t.store.listPendingIds()).toEqual([]);
+    });
+
+    it('expires oldest first, before any retry is sent', async () => {
+      const t = setup();
+      await pend(t, 'a-live', at(1));
+      await pend(t, 'b-expired', at(80));
+      await pend(t, 'c-expired', at(90));
+      t.next.notification.push(async () => {
+        // By the first send, both expired copies are already gone.
+        expect((await t.store.listPendingIds()).sort()).toEqual(['a-live']);
+        return { messageId: '<live@test>' };
+      });
+
+      const result = await retryPendingSubmissions(t.deps);
+
+      expect(result).toEqual({ processed: 3, completed: 1, expired: 2, deferred: 0 });
+      expect(t.notified).toEqual(['a-live']);
+      expect(t.events('email.abandoned').filter((e) => e.fields.kind === 'notification')).toEqual([
+        expect.objectContaining({ fields: expect.objectContaining({ submission: 'c-expired' }) }),
+        expect.objectContaining({ fields: expect.objectContaining({ submission: 'b-expired' }) }),
+      ]);
+    });
+
+    it('two overlapping retry runs send each email exactly once', async () => {
+      const t = setup();
+      t.next.notification.push(() => Promise.reject(new EmailSendError('server_error')));
+      await handleSubmissionEvent(event(), t.deps);
+      expect(t.count()).toEqual({ notification: 1, confirmation: 1 });
+
+      // Run A's notification send hangs; run B (e.g. "Run now") starts meanwhile.
+      const slow = gate();
+      t.next.notification.push(() => slow.promise);
+      const a = retryPendingSubmissions(t.deps);
+      await vi.waitFor(() => expect(t.calls).toHaveLength(3));
+      const b = await retryPendingSubmissions(t.deps);
+      expect(b.completed).toBe(0);
+      expect(t.count()).toEqual({ notification: 2, confirmation: 1 });
+
+      slow.release();
+      expect((await a).completed).toBe(1);
+      expect(t.count()).toEqual({ notification: 2, confirmation: 1 });
+      expect(await t.record('notification')).toMatchObject({ state: 'sent', attempts: 2 });
+      expect(await t.store.listPendingIds()).toEqual([]);
+    });
+
+    /**
+     * Run B reads the pending copy, then pauses; `meanwhile` changes the records; B then
+     * delivers from its old copy.
+     */
+    async function staleCopy(
+      t: ReturnType<typeof setup>,
+      depsB: DeliveryDeps,
+      meanwhile: () => Promise<unknown>,
+    ) {
+      const paused = gate();
+      let holding = true;
+      let waiting = false;
+      const getPending = t.store.getPending.bind(t.store);
+      t.store.getPending = async (id) => {
+        const pending = await getPending(id);
+        if (holding) {
+          holding = false;
+          waiting = true;
+          await paused.promise;
+        }
+        return pending;
+      };
+      const b = retryPendingSubmissions(depsB);
+      await vi.waitFor(() => expect(waiting).toBe(true));
+      await meanwhile();
+      paused.release();
+      return b;
+    }
+
+    it('a run holding an old copy sends nothing for a submission another run expired', async () => {
+      const t = setup();
+      t.next.notification.push(() => Promise.reject(new EmailSendError('server_error')));
+      await handleSubmissionEvent(event(), t.deps);
+      // B still sees the submission as active; A, an hour later, sees it as expired.
+      t.advance(PENDING_MAX_AGE_MS - 60 * 1000);
+      const depsB = { ...t.deps, now: () => new Date(START.getTime() + PENDING_MAX_AGE_MS - 1) };
+      t.advance(2 * 60 * 1000);
+
+      const b = await staleCopy(t, depsB, async () => {
+        expect((await retryPendingSubmissions(t.deps)).expired).toBe(1);
+      });
+
+      expect(b).toMatchObject({ completed: 1, expired: 0 });
+      expect(t.count()).toEqual({ notification: 1, confirmation: 1 });
+      expect(await t.record('notification')).toMatchObject({ state: 'abandoned', attempts: 1 });
+      expect(await t.record('confirmation')).toMatchObject({ state: 'sent' });
+      expect(await t.store.listPendingIds()).toEqual([]);
+      expect(t.events('email.sent')).toHaveLength(1); // the original confirmation only
+    });
+
+    it('a run holding an old copy does not resend a submission completed meanwhile', async () => {
+      const t = setup();
+      t.next.notification.push(() => Promise.reject(new EmailSendError('server_error')));
+      await handleSubmissionEvent(event(), t.deps);
+
+      const b = await staleCopy(t, t.deps, async () => {
+        // A duplicate event completes the notification and deletes the stored copy.
+        expect((await handleSubmissionEvent(event(), t.deps)).status).toBe(200);
+        expect(await t.store.listPendingIds()).toEqual([]);
+      });
+
+      expect(b.completed).toBe(1);
+      expect(t.count()).toEqual({ notification: 2, confirmation: 1 });
+      expect(await t.record('notification')).toMatchObject({ state: 'sent', attempts: 2 });
     });
   });
 

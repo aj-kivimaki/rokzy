@@ -97,9 +97,10 @@ is preferred to a lost enquiry. A failed write after acceptance is logged as
   failed requests itself (on 429, 5xx and network errors, several times with a delay
   of a few seconds). While Blobs or the network is degraded, a single storage call can
   therefore take longer than the function's execution limit, and the 20-second retry
-  budget is only checked between submissions. The invocation is then stopped without
-  logging `email.record_failed`; its claim expires and the email is retried (and, if
-  Brevo had already accepted it, sent again). These retries are deliberately left as
+  budget is only checked before each read, expiry and delivery, not during a
+  storage call. The invocation is then stopped without logging `email.record_failed`;
+  its claim expires and the email is retried (and, if Brevo had already accepted it,
+  sent again). These retries are deliberately left as
   they are.
 - **An ambiguous conditional write delays a claim.** If a claim write succeeds but its
   response is lost, the client's retry of the same conditional write is rejected, and
@@ -145,15 +146,37 @@ so no further retries happen. The email was not sent and needs the same follow-u
 an abandoned one.
 
 **Scheduled retry limits.** Netlify runs scheduled functions only on the published
-production deploy (not on deploy previews), with a 30-second execution limit. The
-retry function stops starting new submissions after 20 seconds
-(`RETRY_TIME_BUDGET_MS`) and logs `retry.budget_exhausted`. The remaining ones are
-handled in the next hourly run. Already accepted emails are never resent by a retry.
+production deploy (not on deploy previews), with a 30-second execution limit. Each run
+works in two passes:
+
+1. **Expiry first.** All pending copies are read (a few in parallel). Submissions older
+   than 72 hours are expired, oldest first. This pass only uses Netlify Blobs: it
+   never sends and does not load the email configuration, so neither slow Brevo
+   requests nor `email.config_invalid` can keep an expired copy stored.
+2. **Then retries,** oldest `receivedAt` first, with the submission id as tie-breaker.
+   The order therefore never depends on how Netlify Blobs lists keys.
+
+No new expiry or delivery starts after 20 seconds (`RETRY_TIME_BUDGET_MS`). The check
+runs directly before each delivery, so a delivery that starts (claims plus one Brevo
+request of at most 8 seconds) still ends within the limit, and no claim or attempt is
+used for a submission that is not started. `retry.budget_exhausted` logs how many were
+left; they are handled in the next hourly run. A stored copy that cannot be read is
+logged as `retry.processing_error` and skipped, so it cannot block the rest. Because
+every retry uses up one attempt, a submission that keeps failing leaves the front of
+the queue after at most `MAX_ATTEMPTS` runs. Already accepted emails are never resent
+by a retry.
+
+**Known limit:** every run first reads all pending copies. With a very large backlog
+(roughly 3,000 or more at typical Blobs latency), reading alone can use the whole
+budget; that run then expires and retries nothing, logs `retry.budget_exhausted`, and
+the backlog has to be cleared by hand. The enquiries stay in Netlify Forms.
 
 **Stored submission copy.** To be able to retry, the function stores the validated
 submission at `pending/<submissionId>` before sending. It is **deleted as soon as both
 emails are accepted** (normally within seconds), or when they are abandoned or expire. It is
-kept for at most about 72 hours plus one retry interval. **No enquiry is discarded.**
+kept for at most about 72 hours plus one retry interval. Exceptions are an active claim
+(`retry.expiry_deferred`, looked at again in the next run) and a copy that cannot be
+read (`retry.processing_error`). **No enquiry is discarded.**
 The original submission always stays in Netlify Forms, independently of email.
 
 ### Admin runbook: finding and recovering failed sends
