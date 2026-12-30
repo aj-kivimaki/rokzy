@@ -8,14 +8,17 @@ Browser ──POST /fi (urlencoded)─▶ Netlify Forms ──spam filter + hone
                                       ├──▶ Brevo: company notification
                                       └──▶ Brevo: visitor confirmation
 retry-contact-emails (hourly) ──▶ resends emails Brevo has not yet accepted
+cleanup-contact-data (daily)  ──▶ deletes delivery records no longer needed (30 days)
 ```
 
 | File                                 | Role                                                             |
 | ------------------------------------ | ---------------------------------------------------------------- |
 | `submission-created.mts`             | Event function. Netlify invokes it for each verified submission. |
 | `retry-contact-emails.mts`           | Scheduled function (`@hourly`). Retries failed sends.            |
+| `cleanup-contact-data.mts`           | Scheduled function (`@daily`). Retention clean-up of Blobs.      |
 | `../lib/contact/processSubmission`   | Validation, dedup claims, sending, retry, expiry (all logic).    |
 | `../lib/contact/deliveryStore`       | Netlify Blobs records, plus an in-memory twin for tests.         |
+| `../lib/contact/cleanup`             | Deletes delivery records past retention (see below).             |
 | `../lib/contact/brevoProvider`       | Brevo SDK adapter (`EmailProvider` interface) and error mapping. |
 | `../lib/contact/templates/`          | HTML and plain-text emails, escaping.                            |
 | `../lib/contact/config`              | Environment variable validation.                                 |
@@ -60,7 +63,8 @@ records in Netlify Blobs: store `contact-email-delivery`, site-wide, region
 
 - `delivery/<submissionId>/notification` and `delivery/<submissionId>/confirmation`:
   one record per email: `state` (`sending` | `sent` | `failed` | `abandoned`),
-  `attempts`, `messageId`, `lastError` and timestamps. **No personal data.**
+  `attempts`, `messageId`, `lastError` and timestamps. **No personal data.** Deleted
+  after 30 days by the daily clean-up (see [Retention clean-up](#retention-clean-up)).
 - Before sending, an invocation **claims** the email with a conditional write
   (`onlyIfNew` / `onlyIfMatch` ETag). Two concurrent invocations cannot both claim it.
   A claim lasts 2 minutes (`LEASE_MS`) and carries a random `claimId`.
@@ -179,6 +183,49 @@ kept for at most about 72 hours plus one retry interval. Exceptions are an activ
 read (`retry.processing_error`). **No enquiry is discarded.**
 The original submission always stays in Netlify Forms, independently of email.
 
+## Retention clean-up
+
+`cleanup-contact-data` runs once a day (`@daily`, i.e. midnight UTC) on the published
+production deploy and deletes **delivery records** (`delivery/<id>/<kind>`) that are no
+longer needed. After a submission's pending copy is gone, its records are no longer
+used for retries; they only stop a late duplicate `submission-created` event from
+resending an email. That protection is not needed for long.
+
+A delivery record is deleted only if **all** of these hold, checked per record:
+
+- it has the shape the delivery logic writes: a known `state`, an integer `attempts`
+  and an `updatedAt` in `toISOString()` format;
+- its `updatedAt` is **more than 30 days** old (`DELIVERY_RETENTION_MS`); exactly 30
+  days is kept;
+- **no `pending/<id>` exists** for its submission. This is checked last, directly
+  before the delete. While a pending copy exists, its records are kept however old
+  they are, so retries and duplicate protection work exactly as before.
+
+Anything that cannot be evaluated safely is left untouched and looked at again the
+next day: a malformed record (`cleanup.record_malformed`), an unreadable record or
+pending copy, or a failed delete (`cleanup.processing_error`). Pending copies are
+never deleted by the clean-up: the submission and retry functions own them (above).
+The clean-up never sends email and never loads the email configuration. It runs in
+its own function, so a failure there cannot affect submissions or retries. Like the
+retry, it starts no new submission after 20 seconds (`cleanup.budget_exhausted`);
+the rest wait for the next day. Each run ends with `cleanup.finished` (`count` =
+records deleted); each deleted record is logged as `cleanup.record_deleted` with the
+submission id and email kind only.
+
+**Remaining duplicate risk (accepted):** the Blobs client has no conditional delete.
+The clean-up reads a record, then checks for a pending copy, then deletes the record;
+nothing stops another writer in between. If a duplicate `submission-created` event for
+the submission arrives more than 30 days after its last delivery change, it can race
+with that sequence anywhere between the clean-up's reads and its delete: if it writes
+its pending copy after the pending check, or claims the record after the clean-up read
+it, the delete removes a record the event relies on, and that email is sent again
+(directly, or by the next hourly retry). The window is the few milliseconds of those
+reads, and Netlify does not document event retries at all, so this is not expected in
+practice. It is the same at-least-once trade-off as above.
+
+Retention of the other contact data (Netlify Forms submissions, Brevo logs) is not
+handled by code; see `docs/Privacy_Contact_Form_Review.md`.
+
 ### Admin runbook: finding and recovering failed sends
 
 1. **Find failures.** Netlify → Logs → Functions → `submission-created` /
@@ -188,7 +235,8 @@ The original submission always stays in Netlify Forms, independently of email.
    (`email.claim_lost` is a warning: a slower invocation was overtaken, which can mean
    a duplicate email was sent, or after an ambiguous write is a false alarm.
    `retry.expiry_deferred` means expiry was deferred because an active claim or a
-   concurrent record change prevented safe expiry.) Each entry has the
+   concurrent record change prevented safe expiry. `cleanup.*` events come from the
+   daily retention clean-up and never concern sending.) Each entry has the
    Netlify submission id (`submission`), the email kind and an error code. Entries
    never contain names, addresses or message text.
 2. **Read the code.** `unauthorized` / `forbidden`: check `BREVO_API_KEY`, and check
@@ -263,7 +311,10 @@ show that production email works. After the Brevo and Netlify setup:
 3. Check the function logs: two `email.sent` entries per submission, and **no**
    `submission.missing_id`. That confirms Netlify still sends `payload.id`.
 4. Check the Blobs store: no `pending/` entries remain.
-5. Optional failure drill: set an invalid `BREVO_API_KEY`, redeploy and submit. You
+5. Check the logs of `cleanup-contact-data` the next day: one `cleanup.finished`
+   entry (`count` 0 until records are older than 30 days) and no
+   `cleanup.processing_error`.
+6. Optional failure drill: set an invalid `BREVO_API_KEY`, redeploy and submit. You
    should see `email.failed` with `unauthorized`. Restore the key, redeploy, and check
    that the next hourly retry sends both emails. Scheduled retries run only on the
    published production deploy, not on deploy previews.
@@ -272,6 +323,8 @@ show that production email works. After the Brevo and Netlify setup:
 
 `npm test` runs `netlify/**/*.test.ts` in the Node environment with
 `createMemoryDeliveryStore` and `createMockProvider` (see `lib/contact/testSupport.ts`).
+`cleanup.test.ts` covers the retention rules, also against the production Blobs
+adapter, and `../cleanupContactData.test.ts` the scheduled function.
 `deliveryStore.test.ts` and `deliveryRaces.test.ts` also run against the production
 Blobs adapter on a local `BlobsServer` (`startLocalBlobs`). The local server does not
 make parallel conditional writes atomic, so race tests interleave steps explicitly.
