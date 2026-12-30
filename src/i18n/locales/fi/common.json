@@ -39,7 +39,7 @@
     "tabsLabel": "Tapahtumat ajankohdan mukaan",
     "upcoming": "Tulevat",
     "past": "Menneet",
-    "emptyUpcoming": "Tulevia tapahtumia ei ole juuri nyt. Uudet tapahtumat julkaistaan tällä sivulla.",
+    "emptyUpcoming": "Jotain uutta, omaperäistä ja tunnelmallista on tulossa… ROKZY EVENTS valmistelee parhaillaan ensimmäistä rockmusiikkitapahtumaansa.",
     "emptyPast": "Menneitä tapahtumia ei vielä ole.",
     "backToList": "Kaikki tapahtumat",
     "date": "Päivämäärä",
@@ -50,7 +50,14 @@
   },
   "services": {
     "empty": "Palveluita ei ole vielä julkaistu.",
+    "developmentNote": "ROKZY EVENTS kehittää palvelutarjontaansa vaiheittain. Uusia tapahtuma- ja tuotantopalveluita julkaistaan toiminnan kasvaessa.",
     "backToList": "Kaikki palvelut"
+  },
+  "company": {
+    "founderName": "Reetta Karppinen",
+    "founderRole": "ROKZY EVENTSin perustaja, tapahtumatuottaja ja tapahtumien mahdollistaja.",
+    "about": "ROKZY EVENTS on tapahtuma-alan yritys, joka kehittää omia tapahtumakonsepteja sekä tuottaa tapahtumiin, elämyksiin ja tapahtumatuotantoon liittyviä palveluita.",
+    "idea": "ROKZY EVENTS rakentuu ajatukselle luoda omaperäisiä ja merkityksellisiä tapahtumia – sellaisia, jotka tuovat ihmisiä yhteen ja herättävät tunteita."
   },
   "contact": {
     "requiredHint": "Tähdellä (*) merkityt kentät ovat pakollisia.",

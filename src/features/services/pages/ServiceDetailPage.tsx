@@ -22,6 +22,7 @@ export default function ServiceDetailPage() {
   return (
     <DetailPage
       title={text.name}
+      subtitle={text.tagline}
       back={{ to: pathFor(language, 'services'), label: t('services.backToList') }}
       image={item.image}
       facts={text.facts}

@@ -1,0 +1,14 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.founder {
+  font-size: var(--font-size-lg);
+}
+
+.slogan {
+  margin-top: var(--space-4);
+  color: var(--color-accent-strong);
+}

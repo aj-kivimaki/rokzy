@@ -47,6 +47,10 @@
   outline-offset: 4px;
 }
 
+.subtitle {
+  color: var(--color-accent-strong);
+}
+
 .meta {
   color: var(--color-accent-strong);
   font-size: var(--font-size-sm);

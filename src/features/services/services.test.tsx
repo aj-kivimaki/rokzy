@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtureServices } from '../../test/fixtures/content';
@@ -20,6 +20,10 @@ afterEach(() => {
   data.services = undefined;
 });
 
+const NAME = 'Live & Lauteet';
+const FI_TAGLINE = 'Yksityinen live-musiikkielämys, joka tuntuu';
+const EN_TAGLINE = 'A private live music experience that moves you';
+
 const desktopFooter = () => within(screen.getByTestId('desktop-footer'));
 
 describe('services listing', () => {
@@ -28,14 +32,15 @@ describe('services listing', () => {
     const { router } = renderRoute('/fi/palvelut');
     await screen.findByRole('heading', { level: 1, name: 'Palvelut' });
 
-    const link = screen.getByRole('link', { name: 'Live & Lauteet' });
+    const link = screen.getByRole('link', { name: NAME });
     expect(link).toHaveAttribute('href', '/fi/palvelut/live-ja-lauteet');
-    expect(
-      within(link.closest('article')!).getByText(/^Yksityinen livemusiikkielämys/),
-    ).toBeInTheDocument();
+    const card = within(link.closest('article')!);
+    expect(card.getByRole('heading', { level: 2, name: NAME })).toBeInTheDocument();
+    expect(card.getByText(FI_TAGLINE)).toBeInTheDocument();
+    expect(card.getByText(/^Live & Lauteet on ainutlaatuinen elämys/)).toBeInTheDocument();
 
     await user.click(link);
-    await screen.findByRole('heading', { level: 1, name: 'Live & Lauteet' });
+    await screen.findByRole('heading', { level: 1, name: NAME });
     expect(router.state.location.pathname).toBe('/fi/palvelut/live-ja-lauteet');
   });
 
@@ -45,6 +50,26 @@ describe('services listing', () => {
     await screen.findByRole('heading', { level: 1, name: 'Services' });
     const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(titles).toEqual(['charlie EN', 'alpha EN', 'bravo EN']);
+  });
+
+  it('shows the English tagline under the card heading', async () => {
+    renderRoute('/en/services');
+    const heading = await screen.findByRole('heading', { level: 2, name: NAME });
+    expect(heading.nextElementSibling).toHaveTextContent(EN_TAGLINE);
+  });
+
+  it.each([
+    [
+      '/fi/palvelut',
+      'ROKZY EVENTS kehittää palvelutarjontaansa vaiheittain. Uusia tapahtuma- ja tuotantopalveluita julkaistaan toiminnan kasvaessa.',
+    ],
+    [
+      '/en/services',
+      'ROKZY EVENTS is developing its range of services step by step. New event and production services will be introduced as the business grows.',
+    ],
+  ])('%s shows the service development note', async (path, text) => {
+    renderRoute(path);
+    expect(await screen.findByText(text)).toBeVisible();
   });
 
   it.each([
@@ -58,11 +83,17 @@ describe('services listing', () => {
 });
 
 describe('Live & Lauteet detail page', () => {
-  it('renders Finnish content with a marked placeholder', async () => {
+  it('renders the approved Finnish content', async () => {
     renderRoute('/fi/palvelut/live-ja-lauteet');
-    await screen.findByRole('heading', { level: 1, name: 'Live & Lauteet' });
-    expect(screen.getByText(/järjestetään yksityisellä mökkialueella Joutsassa/)).toBeVisible();
-    expect(screen.getByText(/^\[PAIKKAMERKKI\]/)).toBeVisible();
+    const heading = await screen.findByRole('heading', { level: 1, name: NAME });
+    expect(heading.nextElementSibling).toHaveTextContent(FI_TAGLINE);
+    expect(screen.getAllByText(FI_TAGLINE)).toHaveLength(1);
+    await waitFor(() => expect(document.title).toBe(`${NAME} – ${FI_TAGLINE} | ROKZY EVENTS`));
+    expect(
+      screen.getByText(/Palvelu toteutetaan yksityisellä mökkialueella Joutsassa\./),
+    ).toBeVisible();
+    expect(screen.getByText('Lisätietoja ja varaukset sähköpostitse.')).toBeVisible();
+    expect(screen.queryByText(/PAIKKAMERKKI/)).not.toBeInTheDocument();
     expect(screen.getByText('Ystäväporukoille, työyhteisöille ja virkistyspäiviin')).toBeVisible();
     expect(screen.getByRole('link', { name: /Kaikki palvelut/ })).toHaveAttribute(
       'href',
@@ -72,9 +103,18 @@ describe('Live & Lauteet detail page', () => {
 
   it('renders English content', async () => {
     renderRoute('/en/services/live-and-lauteet');
-    await screen.findByRole('heading', { level: 1, name: 'Live & Lauteet' });
-    expect(screen.getByText(/takes place at a private cabin area in Joutsa/)).toBeVisible();
-    expect(screen.getByText(/^\[PLACEHOLDER\]/)).toBeVisible();
+    const heading = await screen.findByRole('heading', { level: 1, name: NAME });
+    expect(heading.nextElementSibling).toHaveTextContent(EN_TAGLINE);
+    expect(screen.getAllByText(EN_TAGLINE)).toHaveLength(1);
+    await waitFor(() => expect(document.title).toBe(`${NAME} – ${EN_TAGLINE} | ROKZY EVENTS`));
+    expect(
+      screen.getByText(/takes place at a private cottage venue in Joutsa, Finland\./),
+    ).toBeVisible();
+    expect(screen.getByText('Private cottage venue in Joutsa, Finland')).toBeVisible();
+    expect(
+      screen.getByText('For further information and bookings, please contact us by email.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/PLACEHOLDER/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Joutsassa/)).not.toBeInTheDocument();
   });
 
@@ -87,14 +127,14 @@ describe('Live & Lauteet detail page', () => {
     ['/en/services/live-and-lauteet', 'Enquire and book', '/en/contact?subject=live-lauteet'],
   ])('%s has the CTA "%s"', async (path, label, href) => {
     renderRoute(path);
-    await screen.findByRole('heading', { level: 1, name: 'Live & Lauteet' });
+    await screen.findByRole('heading', { level: 1, name: NAME });
     expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', href);
   });
 
   it('CTA opens the contact page with the subject preselected and changeable', async () => {
     const user = userEvent.setup();
     renderRoute('/en/services/live-and-lauteet');
-    await screen.findByRole('heading', { level: 1, name: 'Live & Lauteet' });
+    await screen.findByRole('heading', { level: 1, name: NAME });
 
     await user.click(screen.getByRole('link', { name: 'Enquire and book' }));
 
@@ -109,17 +149,17 @@ describe('Live & Lauteet detail page', () => {
   it('switches language to the equivalent service page', async () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/fi/palvelut/live-ja-lauteet');
-    await screen.findByRole('heading', { level: 1, name: 'Live & Lauteet' });
+    await screen.findByRole('heading', { level: 1, name: NAME });
 
     await user.click(desktopFooter().getByRole('link', { name: /^EN/ }));
 
-    await screen.findByText(/takes place at a private cabin area/);
+    await screen.findByRole('heading', { level: 1, name: NAME });
     expect(router.state.location.pathname).toBe('/en/services/live-and-lauteet');
   });
 
   it('renders a marked image placeholder while the client image is pending', async () => {
     renderRoute('/en/services/live-and-lauteet');
-    await screen.findByRole('heading', { level: 1, name: 'Live & Lauteet' });
+    await screen.findByRole('heading', { level: 1, name: NAME });
     expect(screen.getByText('[Placeholder] Image coming soon')).toHaveAttribute(
       'aria-hidden',
       'true',

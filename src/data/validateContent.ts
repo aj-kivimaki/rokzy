@@ -36,7 +36,7 @@ function validateItems(items: readonly ContentItem<LocalizedContent>[], kind: st
       if (!SLUG.test(text.slug)) errors.push(`${where}: invalid ${language} slug "${text.slug}"`);
       if (!text.name.trim()) errors.push(`${where}: empty ${language} name`);
       if (!text.summary.trim()) errors.push(`${where}: empty ${language} summary`);
-      const copy = [text.name, text.summary, ...(text.description ?? [])];
+      const copy = [text.name, text.tagline ?? '', text.summary, ...(text.description ?? [])];
       if (
         copy.some((value) => PLACEHOLDER_MARKER.test(value)) &&
         text.contentStatus !== 'placeholder'

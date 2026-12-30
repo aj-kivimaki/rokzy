@@ -11,10 +11,22 @@
   text-transform: uppercase;
 }
 
-.page > .title {
+.page > .title,
+.page > .heading {
   margin-bottom: var(--space-8);
 }
 
-.page > :first-child:not(.title) {
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.subtitle {
+  color: var(--color-accent-strong);
+  font-size: var(--font-size-lg);
+}
+
+.page > :first-child:not(.title, .heading) {
   margin-bottom: var(--space-6);
 }

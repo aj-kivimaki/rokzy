@@ -8,6 +8,8 @@ import styles from './DetailPage.module.css';
 
 interface DetailPageProps {
   title: string;
+  /** Subtitle under the heading, e.g. a service tagline. */
+  subtitle?: string;
   back: { to: string; label: string };
   image: ContentImage | undefined;
   /** Key facts shown under the title (date, location, …). */
@@ -22,6 +24,7 @@ interface DetailPageProps {
 /** Shared template for event and service detail pages. */
 export function DetailPage({
   title,
+  subtitle,
   back,
   image,
   facts,
@@ -34,6 +37,7 @@ export function DetailPage({
   return (
     <ContentPage
       title={title}
+      subtitle={subtitle}
       before={
         <Link className={styles.back} to={back.to}>
           <span aria-hidden="true">←</span> {back.label}

@@ -43,10 +43,13 @@ describe('logo placement', () => {
     expect(screen.getByText('ROKZY EVENTS – Tapahtumia, jotka tuntuu.')).toBeInTheDocument();
   });
 
-  it('keeps the English slogan placeholder until the client supplies it', async () => {
-    renderRoute('/en');
+  it.each(['/fi', '/en'])('shows the Finnish slogan, marked lang="fi", on %s', async (path) => {
+    renderRoute(path);
     await screen.findByRole('heading', { level: 1, name: 'ROKZY EVENTS' });
-    expect(screen.getByText(/English slogan pending from client/)).toBeInTheDocument();
+    expect(screen.getByText('ROKZY EVENTS – Tapahtumia, jotka tuntuu.')).toHaveAttribute(
+      'lang',
+      'fi',
+    );
   });
 
   it('links home from the footer and bottom bar without announcing the logo twice', async () => {

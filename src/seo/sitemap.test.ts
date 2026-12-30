@@ -84,15 +84,15 @@ describe('buildSitemap', () => {
         `${SITE}/en/events`,
         `${SITE}/fi/tapahtumat/soon-fi`,
         `${SITE}/fi/palvelut/alpha-fi`,
+        `${SITE}/en`,
+        `${SITE}/fi/yritys`,
+        `${SITE}/en/company`,
       ]),
     );
     // Placeholder pages, drafts, untranslated items and 404s are excluded.
     for (const excluded of [
-      '/fi/yritys',
-      '/en/company',
       '/fi/tietosuoja',
       '/en/contact',
-      '/en',
       '/fi/palvelut/tulossa',
       '/en/services/pending',
       '/fi/tapahtumat/draft-fi',

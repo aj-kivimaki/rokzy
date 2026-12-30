@@ -10,7 +10,10 @@ export default function HomePage() {
       <h1 className={styles.heading}>
         <Logo size="large" />
       </h1>
-      <p className={styles.slogan}>{t('brand.slogan')}</p>
+      {/* The slogan is Finnish in every language version, so it is marked as such. */}
+      <p className={styles.slogan} lang="fi">
+        {t('brand.slogan')}
+      </p>
     </section>
   );
 }

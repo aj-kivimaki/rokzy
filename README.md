@@ -282,7 +282,7 @@ exposed to client code. Nothing is needed for local development or tests.
 Final domain and DNS · company notification email · Brevo account, sending-domain DNS
 and sender verification · official company
 details and privacy information · social media URLs · official favicon and vector logo · images · founder
-portrait · Finnish and English copy · **English slogan** · Live & Lauteet copy · final
+portrait · Finnish and English copy · Live & Lauteet image · final
 contact-form subjects · first event name, image, date and teaser · privacy notice approval.
 
 ## Next stages
