@@ -45,7 +45,6 @@ export const services: readonly ServiceItem[] = [
           'Live & Lauteet on ainutlaatuinen elämys, jossa yhdistyvät sauna, luonnonrauha ja akustinen live-musiikki.',
         description: [
           'Live & Lauteet on ainutlaatuinen elämys, jossa yhdistyvät sauna, luonnonrauha ja akustinen live-musiikki. Palvelu toteutetaan yksityisellä mökkialueella Joutsassa. Kokonaisuus sopii esimerkiksi ystäväporukoille, työyhteisöille ja virkistyspäiviin.',
-          'Lisätietoja ja varaukset sähköpostitse.',
         ],
         facts: [
           { label: 'Paikka', value: 'Yksityinen mökkialue, Joutsa' },
@@ -60,7 +59,6 @@ export const services: readonly ServiceItem[] = [
           'Live & Lauteet is a unique experience combining a traditional Finnish sauna, the tranquillity of nature and acoustic live music.',
         description: [
           'Live & Lauteet is a unique experience combining a traditional Finnish sauna, the tranquillity of nature and acoustic live music. The service takes place at a private cottage venue in Joutsa, Finland. It is suitable for groups of friends, workplace teams and corporate recreation days.',
-          'For further information and bookings, please contact us by email.',
         ],
         facts: [
           { label: 'Location', value: 'Private cottage venue in Joutsa, Finland' },

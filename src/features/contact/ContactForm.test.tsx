@@ -65,12 +65,30 @@ describe('contact form fields', () => {
     expect(screen.getByRole('textbox', { name: 'Phone (optional)' })).not.toBeRequired();
   });
 
-  it('links to the privacy notice in the page language', async () => {
+  it('shows the Finnish privacy note with a link to the Finnish privacy notice', async () => {
     await renderContact('/fi/yhteydenotto');
-    expect(screen.getByRole('link', { name: 'Lue tietosuojaseloste' })).toHaveAttribute(
+    const note = screen.getByText(/^Lomakkeella antamiasi henkilötietoja/);
+    expect(note).toHaveTextContent(
+      'Lomakkeella antamiasi henkilötietoja käytetään yhteydenottosi käsittelyyn ja sinulle vastaamiseen. Tietoja käsitellään tietosuojaselosteen mukaisesti.',
+    );
+    expect(within(note).getByRole('link', { name: 'tietosuojaselosteen' })).toHaveAttribute(
       'href',
       '/fi/tietosuoja',
     );
+    expect(screen.queryByText(/PLACEHOLDER/)).not.toBeInTheDocument();
+  });
+
+  it('shows the English privacy note with a link to the English privacy notice', async () => {
+    await renderContact('/en/contact');
+    const note = screen.getByText(/^Personal data submitted through this form/);
+    expect(note).toHaveTextContent(
+      'Personal data submitted through this form is used to handle your enquiry and respond to you. Your data is processed as described in our Privacy Notice.',
+    );
+    expect(within(note).getByRole('link', { name: 'Privacy Notice' })).toHaveAttribute(
+      'href',
+      '/en/privacy',
+    );
+    expect(screen.queryByText(/PLACEHOLDER/)).not.toBeInTheDocument();
   });
 });
 

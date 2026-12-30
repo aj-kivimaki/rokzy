@@ -73,15 +73,7 @@ describe('MobileBottomBar', () => {
   });
 
   describe('keyboard', () => {
-    const MENU_LINKS = [
-      'Events',
-      'Services',
-      'Company',
-      'Contact',
-      'Privacy',
-      'FI – Suomi',
-      'EN – English',
-    ];
+    const MENU_LINKS = ['Events', 'Services', 'Company', 'Contact', 'FI – Suomi', 'EN – English'];
 
     async function openWithKeyboard(key: '{Enter}' | ' ' = '{Enter}') {
       const utils = await setup();

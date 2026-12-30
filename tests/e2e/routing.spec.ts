@@ -317,8 +317,8 @@ test.describe('desktop footer at tablet widths', () => {
   // Finnish labels make the footer navigation wrap onto two rows in this range.
   const WIDTHS = [768, 834, 890];
   const PAGES = [
-    ['/fi/yritys', ['Tapahtumat', 'Palvelut', 'Yritys', 'Yhteydenotto', 'Tietosuoja']],
-    ['/en/company', ['Events', 'Services', 'Company', 'Contact', 'Privacy']],
+    ['/fi/yritys', ['Tapahtumat', 'Palvelut', 'Yritys', 'Yhteydenotto']],
+    ['/en/company', ['Events', 'Services', 'Company', 'Contact']],
   ] as const;
 
   for (const [path, links] of PAGES) {

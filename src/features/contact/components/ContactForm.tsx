@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { useCurrentLanguage } from '../../../i18n/useCurrentLanguage';
 import { useIsClient } from '../../../utils/useIsClient';
@@ -341,8 +341,10 @@ export function ContactForm() {
       </button>
 
       <p className={styles.privacy}>
-        {t('contact.privacyNote')}{' '}
-        <Link to={pathFor(language, 'privacy')}>{t('contact.privacyLink')}</Link>
+        <Trans
+          i18nKey="contact.privacyNote"
+          components={{ noticeLink: <Link to={pathFor(language, 'privacy')} /> }}
+        />
       </p>
     </form>
   );

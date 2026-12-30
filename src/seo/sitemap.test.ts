@@ -87,12 +87,14 @@ describe('buildSitemap', () => {
         `${SITE}/en`,
         `${SITE}/fi/yritys`,
         `${SITE}/en/company`,
+        `${SITE}/fi/yhteydenotto`,
+        `${SITE}/en/contact`,
       ]),
     );
-    // Placeholder pages, drafts, untranslated items and 404s are excluded.
+    // Noindex pages (privacy), placeholders, drafts, untranslated items and 404s are excluded.
     for (const excluded of [
       '/fi/tietosuoja',
-      '/en/contact',
+      '/en/privacy',
       '/fi/palvelut/tulossa',
       '/en/services/pending',
       '/fi/tapahtumat/draft-fi',

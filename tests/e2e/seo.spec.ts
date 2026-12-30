@@ -52,6 +52,8 @@ test.describe('prerendered HTML', () => {
       ['/en', '/fi', '/en'],
       ['/fi/yritys', '/fi/yritys', '/en/company'],
       ['/en/company', '/fi/yritys', '/en/company'],
+      ['/fi/yhteydenotto', '/fi/yhteydenotto', '/en/contact'],
+      ['/en/contact', '/fi/yhteydenotto', '/en/contact'],
       [
         '/fi/palvelut/live-ja-lauteet',
         '/fi/palvelut/live-ja-lauteet',
@@ -75,15 +77,22 @@ test.describe('prerendered HTML', () => {
     }
   });
 
-  test('pages awaiting approved copy are served but marked noindex, without canonical or hreflang', async ({
+  test('privacy pages are served with their notice but marked noindex, without canonical or hreflang', async ({
     request,
   }) => {
-    for (const path of ['/fi/tietosuoja', '/en/privacy', '/fi/yhteydenotto', '/en/contact']) {
+    for (const [path, heading] of [
+      ['/fi/tietosuoja', 'Rekisterinpitäjä'],
+      ['/en/privacy', 'Controller'],
+    ]) {
       const response = await request.get(path);
       expect(response.status(), path).toBe(200);
       const html = await response.text();
       expect(html, path).toContain('<meta data-page-meta name="robots" content="noindex" />');
       expect(html, path).not.toMatch(/rel="canonical"|hreflang=/);
+      // The notice itself is prerendered, with no placeholder text left.
+      expect(html, path).toContain(`>${heading}</h2>`);
+      expect(html, path).toContain('ROKZY EVENTS OY');
+      expect(html, path).not.toMatch(/placeholder|paikkamerkki/i);
     }
   });
 
@@ -175,11 +184,13 @@ test.describe('sitemap and robots', () => {
       `${origin}/fi/tapahtumat`,
       `${origin}/fi/palvelut`,
       `${origin}/fi/yritys`,
+      `${origin}/fi/yhteydenotto`,
       `${origin}/fi/palvelut/live-ja-lauteet`,
       `${origin}/en`,
       `${origin}/en/events`,
       `${origin}/en/services`,
       `${origin}/en/company`,
+      `${origin}/en/contact`,
       `${origin}/en/services/live-and-lauteet`,
     ]);
     expect(xml).toContain(
@@ -234,7 +245,11 @@ test.describe('hydration', () => {
       'href',
       `${origin}/fi/yritys`,
     );
-    await page.getByTestId('desktop-footer').getByRole('link', { name: 'Privacy' }).click();
+    // The privacy notice is not in the navigation; it is reached from the contact form note.
+    await page.getByTestId('desktop-footer').getByRole('link', { name: 'Contact' }).click();
+    await expect(page).toHaveTitle('Contact | ROKZY EVENTS');
+    await page.getByRole('link', { name: 'Privacy Notice' }).click();
+    await expect(page).toHaveURL('/en/privacy');
     await expect(page).toHaveTitle('Privacy | ROKZY EVENTS');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);

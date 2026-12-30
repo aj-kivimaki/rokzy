@@ -27,8 +27,7 @@
     "label": "Sosiaalinen media"
   },
   "placeholder": {
-    "label": "Paikkamerkki",
-    "pendingContent": "Sisältö odottaa asiakkaan toimittamaa tekstiä."
+    "label": "Paikkamerkki"
   },
   "notFound": {
     "title": "Sivua ei löytynyt",
@@ -89,8 +88,7 @@
     "successBody": "Kiitos yhteydenotostasi. Olemme vastaanottaneet viestisi ja palaamme asiaan mahdollisimman pian.",
     "failure": "Valitettavasti viestin lähettäminen epäonnistui. Tarkista verkkoyhteys ja yritä hetken kuluttua uudelleen.",
     "honeypotLabel": "Jätä tämä kenttä tyhjäksi",
-    "privacyNote": "[PLACEHOLDER] Lyhyt tietosuojailmoitus lisätään tähän, kun se on hyväksytty.",
-    "privacyLink": "Lue tietosuojaseloste"
+    "privacyNote": "Lomakkeella antamiasi henkilötietoja käytetään yhteydenottosi käsittelyyn ja sinulle vastaamiseen. Tietoja käsitellään <noticeLink>tietosuojaselosteen</noticeLink> mukaisesti."
   },
   "content": {
     "gallery": "Kuvat",

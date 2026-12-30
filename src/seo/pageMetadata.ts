@@ -92,22 +92,25 @@ export const PAGE_METADATA: Record<PageKey, Localized<StaticPageMetadata>> = {
     },
   },
   contact: {
-    // Pending: the short privacy notice under the form (a marked placeholder).
+    // The short privacy note under the form is final. The subject list is the initial
+    // one from the requirements specification (client confirms the final options).
     fi: {
-      contentStatus: 'placeholder',
+      contentStatus: 'ready',
       copyStatus: 'pending-approval',
       title: 'Yhteydenotto',
       description: 'Ota yhteyttä ROKZY EVENTSiin yhteydenottolomakkeella.',
     },
     en: {
-      contentStatus: 'placeholder',
+      contentStatus: 'ready',
       copyStatus: 'pending-approval',
       title: 'Contact',
       description: 'Contact ROKZY EVENTS using the contact form.',
     },
   },
   privacy: {
-    // Pending: the approved privacy notice. The page is a placeholder.
+    // The privacy notice is published, but stays noindex until the company has confirmed
+    // the missing details (business ID, address, legal bases, retention): see
+    // docs/Privacy_Contact_Form_Review.md, "Still requiring company confirmation".
     fi: {
       contentStatus: 'placeholder',
       copyStatus: 'pending-approval',
