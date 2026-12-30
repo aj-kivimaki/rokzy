@@ -7,7 +7,7 @@ import {
   type ContactSubmission,
 } from '../../../src/features/contact/contactSchema';
 import { ConfigError, type EmailConfig } from './config';
-import type { DeliveryRecord, DeliveryStore } from './deliveryStore';
+import type { DeliveryRecord, DeliveryStore, PendingRecord } from './deliveryStore';
 import { EmailSendError, type EmailMessage, type EmailProvider } from './emailProvider';
 import type { EmailKind, Logger } from './log';
 import { renderConfirmationEmail, renderNotificationEmail } from './templates/emails';
@@ -421,7 +421,10 @@ export interface RetryResult {
   processed: number;
   completed: number;
   expired: number;
-  /** Pending submissions left for the next run because the time budget ran out. */
+  /**
+   * Pending submissions left untouched for the next run: the time budget ran out, the
+   * email configuration is invalid, or the stored copy could not be read.
+   */
   deferred: number;
 }
 
@@ -482,42 +485,133 @@ async function expireSubmission(
   return complete;
 }
 
+/** Parallel reads of pending submissions while loading the queue. Reads only. */
+const LOAD_CONCURRENCY = 8;
+
+interface LoadedPending {
+  id: string;
+  pending: PendingRecord;
+  /** `receivedAt` in ms; unparsable values sort last and never expire (as before). */
+  receivedMs: number;
+}
+
+/** Oldest first; the id breaks ties, so the order never depends on the store's listing. */
+const byAge = (a: LoadedPending, b: LoadedPending) =>
+  a.receivedMs - b.receivedMs || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+const errorCode = (error: unknown) => (error instanceof Error ? error.name : 'unknown');
+
 /**
- * Retries emails of pending submissions (those not yet fully delivered). Submissions
- * older than `PENDING_MAX_AGE_MS` are given up on and their stored copy deleted; the
- * enquiry itself remains in Netlify Forms.
+ * Reads the pending submissions, a few at a time, until all are read or time runs out.
+ * A read that fails is logged and left for the next run, so one unreadable record
+ * cannot block the rest of the queue.
+ */
+async function loadPending(
+  store: DeliveryStore,
+  ids: string[],
+  outOfTime: () => boolean,
+  logger: Logger,
+): Promise<{ loaded: LoadedPending[]; skipped: number }> {
+  const loaded: LoadedPending[] = [];
+  let next = 0;
+  let failed = 0;
+  const worker = async () => {
+    while (next < ids.length && !outOfTime()) {
+      const id = ids[next++]!;
+      try {
+        const pending = await store.getPending(id);
+        if (!pending) continue; // Completed or expired since it was listed.
+        const parsed = Date.parse(pending.receivedAt);
+        loaded.push({ id, pending, receivedMs: Number.isNaN(parsed) ? Infinity : parsed });
+      } catch (error) {
+        failed += 1;
+        logger.error('retry.processing_error', { submission: id, code: errorCode(error) });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(LOAD_CONCURRENCY, ids.length) }, worker));
+  return { loaded: loaded.sort(byAge), skipped: ids.length - next + failed };
+}
+
+export interface RetryOptions {
+  /** Latest time, from the start of the run, at which a new expiry or delivery may start. */
+  budgetMs?: number;
+  /** Wall clock in ms. Injectable for tests; independent of `deps.now`. */
+  clock?: () => number;
+}
+
+/**
+ * Retries emails of pending submissions (those not yet fully delivered), in two passes:
+ *
+ * 1. **Expiry.** Submissions older than `PENDING_MAX_AGE_MS` are given up on and their
+ *    stored copy deleted, oldest first. This pass only touches Netlify Blobs: it never
+ *    sends, and it runs before any email configuration is loaded, so neither slow sends
+ *    nor a configuration error can keep expired personal data stored.
+ * 2. **Retries.** The remaining submissions, oldest first (id as tie-breaker). The time
+ *    budget is checked directly before each delivery, so no claim is taken that the run
+ *    could not finish within the scheduled function's execution limit.
+ *
+ * Every write still goes through the same conditional claims as before: an expiry never
+ * overwrites an active claim or a record changed since it was read, and a delivery only
+ * sends what its own claim covers. The enquiry itself always remains in Netlify Forms.
  */
 export async function retryPendingSubmissions(
   deps: DeliveryDeps,
-  { budgetMs = RETRY_TIME_BUDGET_MS }: { budgetMs?: number } = {},
+  { budgetMs = RETRY_TIME_BUDGET_MS, clock = Date.now }: RetryOptions = {},
 ): Promise<RetryResult> {
   const { store, logger } = deps;
   const now = deps.now?.() ?? new Date();
-  // Wall-clock time, independent of the injectable `now` used for record timestamps.
-  const startedAt = Date.now();
+  const startedAt = clock();
+  const outOfTime = () => clock() - startedAt >= budgetMs;
   const result: RetryResult = { processed: 0, completed: 0, expired: 0, deferred: 0 };
+  const finish = () => {
+    logger.info('retry.finished', { count: result.processed });
+    return result;
+  };
+  const exhausted = (remaining: number) => {
+    result.deferred += remaining;
+    logger.warn('retry.budget_exhausted', { count: result.deferred });
+  };
 
   const ids = await store.listPendingIds();
-  for (const [index, id] of ids.entries()) {
-    if (Date.now() - startedAt >= budgetMs) {
-      result.deferred = ids.length - index;
-      logger.warn('retry.budget_exhausted', { count: result.deferred });
-      break;
-    }
-    const pending = await store.getPending(id);
-    if (!pending) continue;
-    result.processed += 1;
+  const { loaded, skipped } = await loadPending(store, ids, outOfTime, logger);
+  result.deferred = skipped;
+  const isExpired = ({ receivedMs }: LoadedPending) =>
+    now.getTime() - receivedMs > PENDING_MAX_AGE_MS;
+  const expired = loaded.filter(isExpired);
+  const active = loaded.filter((entry) => !isExpired(entry));
+  if (outOfTime() && ids.length > 0) {
+    exhausted(expired.length + active.length);
+    return finish();
+  }
 
-    if (now.getTime() - Date.parse(pending.receivedAt) > PENDING_MAX_AGE_MS) {
+  // Pass 1: expiry. Blobs only, oldest first.
+  for (const [index, { id }] of expired.entries()) {
+    if (outOfTime()) {
+      exhausted(expired.length - index + active.length);
+      return finish();
+    }
+    result.processed += 1;
+    try {
       if (await expireSubmission(store, id, now, logger)) {
         await store.deletePending(id);
         result.expired += 1;
       } else {
         logger.warn('retry.expiry_deferred', { submission: id });
       }
-      continue;
+    } catch (error) {
+      // The record stays pending and is looked at again in the next run.
+      logger.error('retry.processing_error', { submission: id, code: errorCode(error) });
     }
+  }
 
+  // Pass 2: retries, oldest first. The budget is checked right before each delivery.
+  for (const [index, { id, pending }] of active.entries()) {
+    if (outOfTime()) {
+      exhausted(active.length - index);
+      break;
+    }
+    result.processed += 1;
     try {
       const outcomes = await deliverSubmission(id, pending.submission, deps);
       if (Object.values(outcomes).every((outcome) => FINAL.includes(outcome))) {
@@ -525,16 +619,15 @@ export async function retryPendingSubmissions(
       }
     } catch (error) {
       if (error instanceof ConfigError) {
+        // Nothing was claimed. Every other submission would fail the same way; expiry
+        // has already run.
         logger.error('email.config_invalid', { variables: error.variables });
-        break; // Every other submission would fail the same way.
+        result.deferred += active.length - index - 1;
+        break;
       }
-      logger.error('retry.processing_error', {
-        submission: id,
-        code: error instanceof Error ? error.name : 'unknown',
-      });
+      logger.error('retry.processing_error', { submission: id, code: errorCode(error) });
     }
   }
 
-  logger.info('retry.finished', { count: result.processed });
-  return result;
+  return finish();
 }

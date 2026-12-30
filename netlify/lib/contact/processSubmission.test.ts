@@ -4,6 +4,7 @@ import { ConfigError, type EmailConfig } from './config';
 import { createMemoryDeliveryStore } from './deliveryStore';
 import { EmailSendError, type EmailProvider } from './emailProvider';
 import {
+  EMAIL_KINDS,
   handleSubmissionEvent,
   LEASE_MS,
   MAX_ATTEMPTS,
@@ -425,5 +426,216 @@ describe('scheduled retry', () => {
       expired: 0,
       deferred: 0,
     });
+  });
+});
+
+describe('scheduled retry: expiry first, oldest first, budget before each delivery', () => {
+  const HOUR = 60 * 60 * 1000;
+  const SEND_MS = 8_000;
+  /** Expired by the time the retry runs (START is "now"). */
+  const EXPIRED_AT = new Date(START.getTime() - PENDING_MAX_AGE_MS - HOUR);
+
+  async function pend(t: ReturnType<typeof setup>, id: string, receivedAt: Date) {
+    await t.store.savePendingIfNew(id, {
+      receivedAt: receivedAt.toISOString(),
+      submission: SUBMISSION,
+    });
+  }
+
+  /** Submission ids in the order their notifications were sent. */
+  const notified = (t: ReturnType<typeof setup>) =>
+    t.provider.sent
+      .filter((m) => m.tags.includes('contact-notification'))
+      .map((m) => /Viite \(Netlify Forms\): (\S+)/.exec(m.text)![1]);
+
+  /** Wall clock for `retryPendingSubmissions`; each notification send "takes" `perSend`. */
+  function slowSends(t: ReturnType<typeof setup>, perSend = SEND_MS) {
+    const clock = { ms: 0, now: () => clock.ms };
+    const inner = t.provider;
+    t.deps.email = () => ({
+      config: TEST_CONFIG,
+      provider: {
+        async send(message) {
+          if (message.tags.includes('contact-notification')) clock.ms += perSend;
+          return inner.send(message);
+        },
+      },
+    });
+    return clock;
+  }
+
+  it('expires records at the end of the queue even when slow sends use up the budget', async () => {
+    const t = setup();
+    for (const id of ['live-1', 'live-2', 'live-3', 'live-4']) await pend(t, id, START);
+    await pend(t, 'old-1', EXPIRED_AT);
+    await pend(t, 'old-2', EXPIRED_AT);
+    let pendingAtFirstSend: string[] | undefined;
+    const clock = slowSends(t);
+    const send = t.deps.email().provider.send;
+    t.deps.email = () => ({
+      config: TEST_CONFIG,
+      provider: {
+        async send(message) {
+          pendingAtFirstSend ??= [...t.store.pending.keys()];
+          return send(message);
+        },
+      },
+    });
+
+    const result = await retryPendingSubmissions(t.deps, { budgetMs: 20_000, clock: clock.now });
+
+    // Expiry ran before any send, so the expired copies were gone by then.
+    expect(pendingAtFirstSend).toEqual(['live-1', 'live-2', 'live-3', 'live-4']);
+    // Deliveries start at 0 s, 8 s and 16 s; the fourth (24 s) is not started.
+    expect(result).toEqual({ processed: 5, completed: 3, expired: 2, deferred: 1 });
+    expect(notified(t)).toEqual(['live-1', 'live-2', 'live-3']);
+    expect([...t.store.pending.keys()]).toEqual(['live-4']);
+    for (const kind of EMAIL_KINDS) {
+      expect(t.state('old-1', kind)).toMatchObject({ state: 'abandoned', attempts: 0 });
+      // No claim was taken for the deferred submission, so no attempt was used.
+      expect(t.state('live-4', kind)).toBeUndefined();
+    }
+    expect(t.logger.entries.filter((e) => e.event === 'retry.budget_exhausted')).toEqual([
+      { level: 'warn', event: 'retry.budget_exhausted', fields: { count: 1 } },
+    ]);
+    expectNoPersonalData(t.logger.serialized());
+
+    // The next run sends the deferred one.
+    clock.ms = 0;
+    await retryPendingSubmissions(t.deps, { budgetMs: 20_000, clock: clock.now });
+    expect(notified(t)).toEqual(['live-1', 'live-2', 'live-3', 'live-4']);
+    expect(t.store.pending.size).toBe(0);
+  });
+
+  it('expires records even when the email configuration is invalid', async () => {
+    const t = setup(createMockProvider(), new ConfigError(['BREVO_API_KEY']));
+    await pend(t, 'live-1', START);
+    await pend(t, 'live-2', START);
+    await pend(t, 'old-1', EXPIRED_AT);
+    await pend(t, 'old-2', new Date(EXPIRED_AT.getTime() - HOUR));
+
+    const result = await retryPendingSubmissions(t.deps);
+
+    expect(result).toEqual({ processed: 3, completed: 0, expired: 2, deferred: 1 });
+    expect([...t.store.pending.keys()].sort()).toEqual(['live-1', 'live-2']);
+    expect(t.provider.calls).toEqual([]);
+    expect(t.state('live-1', 'notification')).toBeUndefined();
+    expect(t.logger.entries.filter((e) => e.event === 'email.config_invalid')).toHaveLength(1);
+    // Oldest first within the expiry pass.
+    expect(
+      t.logger.entries
+        .filter((e) => e.event === 'email.abandoned' && e.fields.kind === 'notification')
+        .map((e) => e.fields.submission),
+    ).toEqual(['old-2', 'old-1']);
+  });
+
+  it('starts no delivery when expiry used up the budget', async () => {
+    const t = setup();
+    const clock = { ms: 0 };
+    const deletePending = t.store.deletePending.bind(t.store);
+    t.store.deletePending = async (id) => {
+      clock.ms += 15_000; // slow storage
+      await deletePending(id);
+    };
+    await pend(t, 'live-1', START);
+    await pend(t, 'old-1', EXPIRED_AT);
+    await pend(t, 'old-2', EXPIRED_AT);
+
+    const result = await retryPendingSubmissions(t.deps, {
+      budgetMs: 20_000,
+      clock: () => clock.ms,
+    });
+
+    expect(result).toEqual({ processed: 2, completed: 0, expired: 2, deferred: 1 });
+    expect(t.provider.calls).toEqual([]);
+    expect(t.state('live-1', 'notification')).toBeUndefined();
+    expect(t.logger.entries.some((e) => e.event === 'retry.budget_exhausted')).toBe(true);
+  });
+
+  it('defers everything when the budget runs out while loading the queue', async () => {
+    const t = setup();
+    const clock = { ms: 0 };
+    const getPending = t.store.getPending.bind(t.store);
+    t.store.getPending = async (id) => {
+      clock.ms += 25_000;
+      return getPending(id);
+    };
+    await pend(t, 'live-1', START);
+    await pend(t, 'old-1', EXPIRED_AT);
+
+    const result = await retryPendingSubmissions(t.deps, {
+      budgetMs: 20_000,
+      clock: () => clock.ms,
+    });
+
+    expect(result).toEqual({ processed: 0, completed: 0, expired: 0, deferred: 2 });
+    expect(t.provider.calls).toEqual([]);
+    expect(t.store.pending.size).toBe(2);
+  });
+
+  it('a submission that keeps failing holds up newer ones for at most MAX_ATTEMPTS runs', async () => {
+    const t = setup(createMockProvider({ notification: new EmailSendError('server_error') }));
+    await handleSubmissionEvent(event({}, { id: 'old' }), t.deps);
+    await pend(t, 'new', new Date(START.getTime() + 1));
+    t.provider.set('notification', (message) => {
+      if (message.text.includes('Viite (Netlify Forms): old')) {
+        throw new EmailSendError('rejected', { status: 400 });
+      }
+      return undefined as never; // accept
+    });
+    // Each run has time for one delivery only.
+    const clock = slowSends(t, 25_000);
+
+    let runs = 0;
+    while (t.state('new', 'notification')?.state !== 'sent') {
+      runs += 1;
+      clock.ms = 0;
+      await retryPendingSubmissions(t.deps, { budgetMs: 20_000, clock: clock.now });
+      expect(runs).toBeLessThanOrEqual(MAX_ATTEMPTS);
+    }
+    // Retry runs 1-4 use the old submission's remaining attempts; run 5 reaches the new one.
+    expect(runs).toBe(MAX_ATTEMPTS);
+    expect(t.state('old', 'notification')).toMatchObject({
+      state: 'abandoned',
+      attempts: MAX_ATTEMPTS,
+    });
+    expect(t.store.pending.size).toBe(0);
+  });
+
+  it('an unreadable pending record does not block the rest of the queue', async () => {
+    const t = setup();
+    await pend(t, 'broken', START);
+    await pend(t, 'live-1', START);
+    await pend(t, 'old-1', EXPIRED_AT);
+    const getPending = t.store.getPending.bind(t.store);
+    t.store.getPending = async (id) => {
+      if (id === 'broken') throw new SyntaxError(`Unexpected token in ${SUBMISSION.email}`);
+      return getPending(id);
+    };
+
+    const result = await retryPendingSubmissions(t.deps);
+
+    expect(result).toEqual({ processed: 2, completed: 1, expired: 1, deferred: 1 });
+    expect([...t.store.pending.keys()]).toEqual(['broken']);
+    expect(t.logger.entries).toContainEqual({
+      level: 'error',
+      event: 'retry.processing_error',
+      fields: { submission: 'broken', code: 'SyntaxError' },
+    });
+    expectNoPersonalData(t.logger.serialized());
+  });
+
+  it('keeps unparsable receivedAt values pending, sorted last, without expiring them', async () => {
+    const t = setup();
+    await t.store.savePendingIfNew('a-bad-date', {
+      receivedAt: 'not a date',
+      submission: SUBMISSION,
+    });
+    await pend(t, 'z-live', START);
+
+    const result = await retryPendingSubmissions(t.deps);
+
+    expect(result.expired).toBe(0);
+    expect(notified(t)).toEqual(['z-live', 'a-bad-date']);
   });
 });
