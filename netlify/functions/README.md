@@ -63,36 +63,86 @@ records in Netlify Blobs: store `contact-email-delivery`, site-wide, region
   `attempts`, `messageId`, `lastError` and timestamps. **No personal data.**
 - Before sending, an invocation **claims** the email with a conditional write
   (`onlyIfNew` / `onlyIfMatch` ETag). Two concurrent invocations cannot both claim it.
-  A claim lasts 2 minutes (`LEASE_MS`).
+  A claim lasts 2 minutes (`LEASE_MS`) and carries a random `claimId`.
 - An email is marked `sent` **only after Brevo accepts it**. Acceptance means Brevo
   has queued the email. It does not mean the email reached the inbox.
+- The result (`sent` / `failed` / `abandoned`) is written **only if the invocation
+  still owns its claim** (`onlyIfMatch` with the ETag of its own claim write). An
+  invocation that outlived its lease, after another one took over, logs
+  `email.claim_lost` and leaves the newer record alone. Each claim has a unique
+  `claimId`, so its record, and therefore its ETag, is unique: an old ETag can never
+  match a later record that happens to have the same content. How production Blobs
+  computes ETags is not documented. The local test server uses an MD5 of the content,
+  so the tests cover the strictest case. Ownership relies on `claimId`, not on how
+  ETags are generated.
+- The two emails of a submission are processed with `Promise.allSettled`, so a storage
+  error on one never cuts the other off mid-send.
 - Because each email has its own record, a failed confirmation never causes the
   notification to be resent, and vice versa.
 - The Brevo SDK's own retries are disabled (`maxRetries: 0`), because an SDK retry
   after a timeout could send a duplicate that the records would not know about.
 
-**Remaining duplicate risk (accepted):** if an invocation dies after Brevo accepted an
-email but before the record says `sent`, the claim expires and that email is sent
-again. This is at-least-once delivery. A rare duplicate is preferred to a lost enquiry.
+**Remaining duplicate risk (accepted):** if an invocation dies, stalls past its lease,
+or cannot write to Blobs after Brevo accepted an email, the claim expires and that
+email is sent again. This is at-least-once delivery, not exactly-once. A rare duplicate
+is preferred to a lost enquiry. A failed write after acceptance is logged as
+`email.record_failed` with Brevo's `messageId`.
+
+### Known limitations
+
+- **At-least-once, never exactly-once.** A crash or timeout after Brevo accepted an
+  email but before its `sent` record is stored leads to a duplicate once the claim's
+  lease expires. Brevo offers no idempotency key that could prevent this.
+- **Blobs client retries can exceed the execution budget.** `@netlify/blobs` retries
+  failed requests itself (on 429, 5xx and network errors, several times with a delay
+  of a few seconds). While Blobs or the network is degraded, a single storage call can
+  therefore take longer than the function's execution limit, and the 20-second retry
+  budget is only checked between submissions. The invocation is then stopped without
+  logging `email.record_failed`; its claim expires and the email is retried (and, if
+  Brevo had already accepted it, sent again). These retries are deliberately left as
+  they are.
+- **An ambiguous conditional write delays a claim.** If a claim write succeeds but its
+  response is lost, the client's retry of the same conditional write is rejected, and
+  the invocation treats the email as claimed by someone else. The claim then belongs
+  to no running invocation, so the email waits until its lease has expired and the
+  next hourly retry sends it. An ambiguous result write is harmless, but logs a
+  misleading `email.claim_lost`.
+- **Atomicity is Netlify's guarantee.** The local Blobs server used in tests does not
+  make parallel conditional writes atomic, so the race tests step through
+  interleavings explicitly. That two concurrent conditional writes cannot both succeed
+  in production is not tested locally.
 
 ## Failure handling
 
-| Case                                      | Behaviour                                                                                                                                         |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Notification OK, confirmation fails       | Notification `sent`, confirmation `failed`. Only the confirmation is retried.                                                                     |
-| Confirmation OK, notification fails       | Mirror image of the above.                                                                                                                        |
-| Brevo unavailable / timeout / 5xx / 429   | Both `failed`. Retried hourly.                                                                                                                    |
-| Invalid sender, bad API key (400/401/403) | `failed` with `lastError` such as `rejected:invalid_parameter` or `unauthorized`. Retried hourly, so it recovers once the configuration is fixed. |
-| Missing/invalid env variables             | Nothing is claimed and no attempts are used. `email.config_invalid` lists the variable **names**. Retried hourly once fixed.                      |
-| Duplicate event                           | Emails already `sent` are skipped. `in-progress` claims are respected.                                                                            |
-| Invalid payload / failed validation       | No email. Returns 200, because a retry cannot fix it. `submission.invalid` logs the failing **field names** only.                                 |
-| Honeypot filled                           | No email.                                                                                                                                         |
-| Netlify Blobs unavailable                 | Returns 500 and logs `submission.processing_error`. No email is sent without a dedup record.                                                      |
+| Case                                      | Behaviour                                                                                                                                          |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notification OK, confirmation fails       | Notification `sent`, confirmation `failed`. Only the confirmation is retried.                                                                      |
+| Confirmation OK, notification fails       | Mirror image of the above.                                                                                                                         |
+| Brevo unavailable / timeout / 5xx / 429   | Both `failed`. Retried hourly.                                                                                                                     |
+| Invalid sender, bad API key (400/401/403) | `failed` with `lastError` such as `rejected:invalid_parameter` or `unauthorized`. Retried hourly, so it recovers once the configuration is fixed.  |
+| Missing/invalid env variables             | Nothing is claimed and no attempts are used. `email.config_invalid` lists the variable **names**. Retried hourly once fixed.                       |
+| Duplicate event                           | Emails already `sent` are skipped. `in-progress` claims are respected.                                                                             |
+| Invalid payload / failed validation       | No email. Returns 200, because a retry cannot fix it. `submission.invalid` logs the failing **field names** only.                                  |
+| Honeypot filled                           | No email.                                                                                                                                          |
+| Netlify Blobs unavailable                 | Returns 500 and logs `submission.processing_error`. No email is sent without a dedup record.                                                       |
+| Blobs write fails after a send            | `email.record_failed` (with `messageId` if Brevo accepted). Returns 500. The claim stays `sending` and is retried after its lease (at-least-once). |
 
 **Retry limits.** Each email gets `MAX_ATTEMPTS` = 5 tries: the first, then hourly
 retries. After that it is marked `abandoned` and `email.abandoned` is logged at error
 level. Submissions still pending after 72 hours (`PENDING_MAX_AGE_MS`) are abandoned
-as well.
+as well. Expiry also uses conditional writes: an email whose claim is still active, or
+whose record changed in the meantime, is not abandoned. The submission is then kept
+and `retry.expiry_deferred` is logged; the next run looks at it again.
+
+**Expiry without an ETag.** If an expired email's record is read without an ETag (and
+has no active claim), it cannot be changed safely, because an unconditional write
+could overwrite a newer claim. The record is then left as it is: it keeps its state
+(for example `failed`) and is **not** marked `abandoned`. `email.claim_missing_etag` is
+logged as a warning and `email.expired_record_unchanged` at error level, with the
+attempt count and the last error code. `email.abandoned` is not logged, because it
+always means the record says `abandoned`. The stored submission copy is still deleted,
+so no further retries happen. The email was not sent and needs the same follow-up as
+an abandoned one.
 
 **Scheduled retry limits.** Netlify runs scheduled functions only on the published
 production deploy (not on deploy previews), with a 30-second execution limit. The
@@ -102,7 +152,7 @@ handled in the next hourly run. Already accepted emails are never resent by a re
 
 **Stored submission copy.** To be able to retry, the function stores the validated
 submission at `pending/<submissionId>` before sending. It is **deleted as soon as both
-emails are accepted** (normally within seconds), or when they are abandoned. It is
+emails are accepted** (normally within seconds), or when they are abandoned or expire. It is
 kept for at most about 72 hours plus one retry interval. **No enquiry is discarded.**
 The original submission always stays in Netlify Forms, independently of email.
 
@@ -110,7 +160,12 @@ The original submission always stays in Netlify Forms, independently of email.
 
 1. **Find failures.** Netlify → Logs → Functions → `submission-created` /
    `retry-contact-emails`. Search for `email.failed`, `email.abandoned`,
-   `email.config_invalid` or `submission.processing_error`. Each entry has the
+   `email.expired_record_unchanged`, `email.record_failed`, `email.config_invalid` or
+   `submission.processing_error`.
+   (`email.claim_lost` is a warning: a slower invocation was overtaken, which can mean
+   a duplicate email was sent, or after an ambiguous write is a false alarm.
+   `retry.expiry_deferred` means expiry was deferred because an active claim or a
+   concurrent record change prevented safe expiry.) Each entry has the
    Netlify submission id (`submission`), the email kind and an error code. Entries
    never contain names, addresses or message text.
 2. **Read the code.** `unauthorized` / `forbidden`: check `BREVO_API_KEY`, and check
@@ -127,6 +182,9 @@ The original submission always stays in Netlify Forms, independently of email.
      Handle it from Netlify Forms and reply to the visitor directly.
    - _Confirmation abandoned_: the visitor got no automatic confirmation. Reply
      personally if appropriate.
+   - `email.expired_record_unchanged` is handled exactly like `email.abandoned` for
+     the same email kind. Only the stored delivery record differs (it keeps its
+     previous state).
    - Brevo → Transactional → Logs shows what Brevo accepted, bounced or blocked. Filter
      by tag `contact-notification` / `contact-confirmation`, or search by `messageId`
      from `email.sent` logs.
@@ -191,3 +249,7 @@ show that production email works. After the Brevo and Netlify setup:
 
 `npm test` runs `netlify/**/*.test.ts` in the Node environment with
 `createMemoryDeliveryStore` and `createMockProvider` (see `lib/contact/testSupport.ts`).
+`deliveryStore.test.ts` and `deliveryRaces.test.ts` also run against the production
+Blobs adapter on a local `BlobsServer` (`startLocalBlobs`). The local server does not
+make parallel conditional writes atomic, so race tests interleave steps explicitly.
+Atomicity under real concurrency is Netlify's guarantee and is not covered locally.

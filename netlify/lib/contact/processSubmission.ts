@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
   CONTACT_FORM_NAME,
@@ -33,11 +33,14 @@ export const EMAIL_KINDS: readonly EmailKind[] = ['notification', 'confirmation'
 /**
  * - `sent`: accepted by the provider in this invocation
  * - `already-sent`: accepted earlier (duplicate event or retry)
- * - `in-progress`: another invocation holds the claim
+ * - `in-progress`: another invocation holds (or took over) the claim
  * - `failed`: this attempt failed; will be retried
+ * - `unrecorded`: accepted by the provider, but recording that failed. The claim
+ *   stays `sending`, so the email is resent once its lease expires (at-least-once).
  * - `abandoned`: attempts exhausted; needs manual follow-up
  */
-export type DeliveryOutcome = 'sent' | 'already-sent' | 'in-progress' | 'failed' | 'abandoned';
+export type DeliveryOutcome =
+  'sent' | 'already-sent' | 'in-progress' | 'failed' | 'unrecorded' | 'abandoned';
 
 export interface DeliveryDeps {
   store: DeliveryStore;
@@ -47,7 +50,14 @@ export interface DeliveryDeps {
   now?: () => Date;
 }
 
-type Claim = { claimed: true; attempt: number } | { claimed: false; outcome: DeliveryOutcome };
+/** `etag`: ETag of the claim record, so only this claim's owner can finish it. */
+type Claim =
+  { claimed: true; attempt: number; etag: string } | { claimed: false; outcome: DeliveryOutcome };
+
+const leaseActive = (record: DeliveryRecord, now: Date) =>
+  record.state === 'sending' &&
+  record.leaseUntil !== undefined &&
+  Date.parse(record.leaseUntil) > now.getTime();
 
 async function claimDelivery(
   store: DeliveryStore,
@@ -61,12 +71,15 @@ async function claimDelivery(
     attempts,
     updatedAt: now.toISOString(),
     leaseUntil: new Date(now.getTime() + LEASE_MS).toISOString(),
+    claimId: randomUUID(),
   });
 
   const existing = await store.getDelivery(id, kind);
   if (!existing) {
     const created = await store.createDelivery(id, kind, sending(1));
-    return created ? { claimed: true, attempt: 1 } : { claimed: false, outcome: 'in-progress' };
+    return created.modified
+      ? { claimed: true, attempt: 1, etag: created.etag }
+      : { claimed: false, outcome: 'in-progress' };
   }
 
   const record = existing.value;
@@ -78,21 +91,27 @@ async function claimDelivery(
   if (record.state === 'sent') return { claimed: false, outcome: 'already-sent' };
   if (record.state === 'abandoned') return { claimed: false, outcome: 'abandoned' };
   if (record.state === 'sending') {
-    if (record.leaseUntil && Date.parse(record.leaseUntil) > now.getTime()) {
-      return { claimed: false, outcome: 'in-progress' };
-    }
+    if (leaseActive(record, now)) return { claimed: false, outcome: 'in-progress' };
     // The previous invocation stopped mid-send. Brevo may or may not have accepted that
     // email; resending is preferred over losing an enquiry (at-least-once delivery).
     logger.warn('email.lease_expired', { submission: id, kind, attempt: record.attempts });
   }
 
   if (record.attempts >= MAX_ATTEMPTS) {
-    await store.updateDelivery(
+    const abandoned = await store.updateDelivery(
       id,
       kind,
-      { ...record, state: 'abandoned', leaseUntil: undefined, updatedAt: now.toISOString() },
+      {
+        ...record,
+        state: 'abandoned',
+        leaseUntil: undefined,
+        claimId: undefined,
+        updatedAt: now.toISOString(),
+      },
       existing.etag,
     );
+    // Someone else changed the record first; the next run sees what they wrote.
+    if (!abandoned.modified) return { claimed: false, outcome: 'in-progress' };
     logger.error('email.abandoned', {
       submission: id,
       kind,
@@ -104,7 +123,37 @@ async function claimDelivery(
 
   const attempt = record.attempts + 1;
   const updated = await store.updateDelivery(id, kind, sending(attempt), existing.etag);
-  return updated ? { claimed: true, attempt } : { claimed: false, outcome: 'in-progress' };
+  return updated.modified
+    ? { claimed: true, attempt, etag: updated.etag }
+    : { claimed: false, outcome: 'in-progress' };
+}
+
+/**
+ * Records the result of a send, but only if this invocation still owns the claim.
+ * A slower invocation whose lease expired must not overwrite the result of the one that
+ * took over (e.g. turn its `sent` back into `failed`, which would cause a resend).
+ * Returns false if the claim was lost.
+ */
+async function finishDelivery(
+  store: DeliveryStore,
+  id: string,
+  kind: EmailKind,
+  claim: { attempt: number; etag: string },
+  record: DeliveryRecord,
+  logger: Logger,
+): Promise<boolean> {
+  if (!claim.etag) {
+    // No ETag to make the write conditional. Recording the result unconditionally is
+    // better than leaving the claim to expire, which would resend an accepted email.
+    logger.warn('email.claim_missing_etag', { submission: id, kind, attempt: claim.attempt });
+    await store.putDelivery(id, kind, record);
+    return true;
+  }
+  const { modified } = await store.updateDelivery(id, kind, record, claim.etag);
+  if (!modified) {
+    logger.warn('email.claim_lost', { submission: id, kind, attempt: claim.attempt });
+  }
+  return modified;
 }
 
 function buildMessage(
@@ -164,12 +213,34 @@ async function deliverOne(
       ? `${sendError.code}:${sendError.providerCode}`
       : sendError.code;
     const exhausted = claim.attempt >= MAX_ATTEMPTS;
-    await store.putDelivery(id, kind, {
-      state: exhausted ? 'abandoned' : 'failed',
-      attempts: claim.attempt,
-      updatedAt: new Date().toISOString(),
-      lastError: code,
-    });
+    try {
+      const owned = await finishDelivery(
+        store,
+        id,
+        kind,
+        claim,
+        {
+          state: exhausted ? 'abandoned' : 'failed',
+          attempts: claim.attempt,
+          updatedAt: new Date().toISOString(),
+          lastError: code,
+        },
+        logger,
+      );
+      // Another invocation took over; `email.claim_lost` has been logged.
+      if (!owned) return 'in-progress';
+    } catch (writeError) {
+      // The claim stays `sending` and is retried once its lease expires.
+      logger.error('email.record_failed', {
+        submission: id,
+        kind,
+        attempt: claim.attempt,
+        code: writeError instanceof Error ? writeError.name : 'unknown',
+      });
+      return 'failed';
+    }
+    // Logged only once the result is recorded, so `email.abandoned` always means the
+    // record really says `abandoned`.
     logger.error(exhausted ? 'email.abandoned' : 'email.failed', {
       submission: id,
       kind,
@@ -181,12 +252,33 @@ async function deliverOne(
   }
 
   // Marked as sent only after the provider has accepted the message.
-  await store.putDelivery(id, kind, {
-    state: 'sent',
-    attempts: claim.attempt,
-    updatedAt: new Date().toISOString(),
-    ...(messageId ? { messageId } : {}),
-  });
+  try {
+    const owned = await finishDelivery(
+      store,
+      id,
+      kind,
+      claim,
+      {
+        state: 'sent',
+        attempts: claim.attempt,
+        updatedAt: new Date().toISOString(),
+        ...(messageId ? { messageId } : {}),
+      },
+      logger,
+    );
+    if (!owned) return 'in-progress';
+  } catch (writeError) {
+    // Accepted, but not recorded: once the lease expires the email is sent again
+    // (at-least-once). The messageId lets an admin match this in Brevo's logs.
+    logger.error('email.record_failed', {
+      submission: id,
+      kind,
+      attempt: claim.attempt,
+      code: writeError instanceof Error ? writeError.name : 'unknown',
+      ...(messageId ? { messageId } : {}),
+    });
+    return 'unrecorded';
+  }
   logger.info('email.sent', {
     submission: id,
     kind,
@@ -211,10 +303,14 @@ export async function deliverSubmission(
   const now = deps.now?.() ?? new Date();
   const { config, provider } = deps.email();
 
-  const [notification, confirmation] = await Promise.all(
+  // allSettled: if one email throws (e.g. storage unavailable), the other still runs to
+  // completion before this invocation returns, instead of being cut off mid-send.
+  const [notification, confirmation] = await Promise.allSettled(
     EMAIL_KINDS.map((kind) => deliverOne(kind, id, submission, config, provider, deps, now)),
   );
-  const outcomes = { notification: notification!, confirmation: confirmation! };
+  if (notification!.status === 'rejected') throw notification!.reason;
+  if (confirmation!.status === 'rejected') throw confirmation!.reason;
+  const outcomes = { notification: notification!.value, confirmation: confirmation!.value };
 
   if (FINAL.includes(outcomes.notification) && FINAL.includes(outcomes.confirmation)) {
     await deps.store.deletePending(id);
@@ -302,7 +398,9 @@ export async function handleSubmissionEvent(
       submission,
     });
     const outcomes = await deliverSubmission(id, submission, deps);
-    const failed = Object.values(outcomes).includes('failed');
+    const failed = Object.values(outcomes).some(
+      (outcome) => outcome === 'failed' || outcome === 'unrecorded',
+    );
     return { status: failed ? 500 : 200 };
   } catch (error) {
     if (error instanceof ConfigError) {
@@ -325,6 +423,63 @@ export interface RetryResult {
   expired: number;
   /** Pending submissions left for the next run because the time budget ran out. */
   deferred: number;
+}
+
+/**
+ * Marks every email of an expired submission that is not final as `abandoned`, with
+ * conditional writes. Returns false if any email could not be finalised now: an
+ * invocation still holds an active claim, or another writer changed the record first.
+ * The submission is then kept and looked at again in the next run. A record read
+ * without an ETag is never overwritten: it is left as is and reported with
+ * `email.expired_record_unchanged` instead of `email.abandoned`.
+ */
+async function expireSubmission(
+  store: DeliveryStore,
+  id: string,
+  now: Date,
+  logger: Logger,
+): Promise<boolean> {
+  let complete = true;
+  for (const kind of EMAIL_KINDS) {
+    const existing = await store.getDelivery(id, kind);
+    const record = existing?.value;
+    if (record?.state === 'sent' || record?.state === 'abandoned') continue;
+    if (record && leaseActive(record, now)) {
+      // Never overwrite a live claim: that invocation may be sending right now.
+      complete = false;
+      continue;
+    }
+    if (existing && !existing.etag) {
+      // No ETag, so the record cannot be changed conditionally. An unconditional write
+      // could overwrite a claim taken since the read, so the record is left as it is.
+      // Retries stop anyway once the pending copy is deleted, and a new claim would
+      // need an ETag. The record does not say `abandoned`, so `email.abandoned` is not
+      // logged; this event reports that the email was given up on all the same.
+      logger.warn('email.claim_missing_etag', { submission: id, kind });
+      logger.error('email.expired_record_unchanged', {
+        submission: id,
+        kind,
+        attempt: existing.value.attempts,
+        ...(existing.value.lastError ? { code: existing.value.lastError } : {}),
+      });
+      continue;
+    }
+    const abandoned: DeliveryRecord = {
+      state: 'abandoned',
+      attempts: record?.attempts ?? 0,
+      updatedAt: now.toISOString(),
+      ...(record?.lastError ? { lastError: record.lastError } : {}),
+    };
+    const { modified } = existing
+      ? await store.updateDelivery(id, kind, abandoned, existing.etag)
+      : await store.createDelivery(id, kind, abandoned);
+    if (!modified) {
+      complete = false;
+      continue;
+    }
+    logger.error('email.abandoned', { submission: id, kind, code: 'expired' });
+  }
+  return complete;
 }
 
 /**
@@ -354,20 +509,12 @@ export async function retryPendingSubmissions(
     result.processed += 1;
 
     if (now.getTime() - Date.parse(pending.receivedAt) > PENDING_MAX_AGE_MS) {
-      for (const kind of EMAIL_KINDS) {
-        const existing = await store.getDelivery(id, kind);
-        const state = existing?.value.state;
-        if (state === 'sent' || state === 'abandoned') continue;
-        await store.putDelivery(id, kind, {
-          state: 'abandoned',
-          attempts: existing?.value.attempts ?? 0,
-          updatedAt: now.toISOString(),
-          ...(existing?.value.lastError ? { lastError: existing.value.lastError } : {}),
-        });
-        logger.error('email.abandoned', { submission: id, kind, code: 'expired' });
+      if (await expireSubmission(store, id, now, logger)) {
+        await store.deletePending(id);
+        result.expired += 1;
+      } else {
+        logger.warn('retry.expiry_deferred', { submission: id });
       }
-      await store.deletePending(id);
-      result.expired += 1;
       continue;
     }
 
