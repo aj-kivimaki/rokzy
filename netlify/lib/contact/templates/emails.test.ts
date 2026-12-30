@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import enCommon from '../../../../src/i18n/locales/en/common.json';
 import fiCommon from '../../../../src/i18n/locales/fi/common.json';
 import { SUBMISSION } from '../testSupport';
-import { renderConfirmationEmail, renderNotificationEmail } from './emails';
+import {
+  NOTIFICATION_EMAIL_LABEL,
+  NOTIFICATION_REPLY_NOTICE,
+  renderConfirmationEmail,
+  renderNotificationEmail,
+} from './emails';
 import { escapeHtml, neutralizeTemplateSyntax } from './escape';
 
 const context = { siteUrl: 'https://example.test', logoUrl: null };
@@ -82,6 +87,82 @@ describe('company notification', () => {
     }
     expect(email.text).toContain('Viesti:\nHei!\nHaluaisimme tilata keikan.');
     expect(email.text).toContain('Lomakkeen kieli: suomi');
+  });
+
+  const NOTICE =
+    'Vastaa tähän viestiin, niin vastaus menee lomakkeeseen annettuun sähköpostiosoitteeseen. Osoitetta ei ole vahvistettu.';
+
+  it('states in HTML and plain text that the submitted address is not verified', () => {
+    const email = renderNotificationEmail(SUBMISSION, 'abc123', context);
+    expect(NOTIFICATION_REPLY_NOTICE).toBe(NOTICE);
+    expect(NOTIFICATION_EMAIL_LABEL).toBe('Sähköposti (ei vahvistettu)');
+
+    expect(email.html).toContain(`>${NOTICE}</p>`);
+    expect(email.html).toContain('>Sähköposti (ei vahvistettu)</p>');
+    expect(email.text).toContain(`\n${NOTICE}\n`);
+    expect(email.text).toContain('\nSähköposti (ei vahvistettu): maija@example.com\n');
+  });
+
+  it('uses the Finnish notice whatever language the visitor used', () => {
+    for (const language of ['fi', 'en'] as const) {
+      const email = renderNotificationEmail({ ...SUBMISSION, language }, 'abc123', context);
+      expect(email.html).toContain(NOTICE);
+      expect(email.text).toContain(NOTICE);
+      expect(email.text).toContain('Sähköposti (ei vahvistettu): maija@example.com');
+      for (const body of [email.html, email.text]) {
+        expect(body).not.toMatch(/not (been )?verified|unverified/i);
+      }
+    }
+  });
+
+  it('no longer says that replies go to the sender', () => {
+    const email = renderNotificationEmail(SUBMISSION, 'abc123', context);
+    for (const body of [email.html, email.text]) {
+      expect(body).not.toContain('menee suoraan lähettäjälle');
+      expect(body).not.toMatch(/(^|\n|>)Sähköposti: /);
+    }
+    expect(email.html).not.toContain('>Sähköposti</p>');
+  });
+
+  it('shows the notice before the submitted contact details', () => {
+    const email = renderNotificationEmail(SUBMISSION, 'abc123', context);
+    // HTML: the rendered field values (the hidden preheader also contains the name).
+    const htmlNotice = email.html.indexOf(NOTICE);
+    expect(htmlNotice).toBeGreaterThan(-1);
+    for (const value of [
+      '>Maija Meikäläinen</p>',
+      '>maija@example.com</p>',
+      '>+358 40 123 4567</p>',
+    ]) {
+      expect(email.html.indexOf(value)).toBeGreaterThan(htmlNotice);
+    }
+    // Plain text: the notice comes right after the title, before every field.
+    const textNotice = email.text.indexOf(NOTICE);
+    expect(textNotice).toBeGreaterThan(-1);
+    for (const line of ['Nimi: ', 'Sähköposti (ei vahvistettu): ', 'Puhelin: ', 'Viesti:']) {
+      expect(email.text.indexOf(line)).toBeGreaterThan(textNotice);
+    }
+  });
+
+  it('keeps the subject, title and preheader unchanged', () => {
+    const email = renderNotificationEmail(SUBMISSION, 'abc123', context);
+    expect(email.subject).toBe('Yhteydenotto: Live & Lauteet – Maija Meikäläinen');
+    expect(email.html).toContain('<title>Uusi yhteydenotto: Live &amp; Lauteet</title>');
+    expect(email.html).toContain(
+      '<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Live &amp; Lauteet – Maija Meikäläinen</div>',
+    );
+    expect(email.subject).not.toContain('vahvistettu');
+  });
+
+  it('leaves the visitor confirmation without the notice', () => {
+    for (const language of ['fi', 'en'] as const) {
+      const email = renderConfirmationEmail({ ...SUBMISSION, language }, context);
+      for (const body of [email.html, email.text, email.subject]) {
+        expect(body).not.toContain(NOTICE);
+        expect(body).not.toContain('vahvistettu');
+        expect(body).not.toMatch(/verified/i);
+      }
+    }
   });
 
   it('shows a dash when the phone number is missing', () => {
