@@ -1,9 +1,48 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BlobsServer } from '@netlify/blobs/server';
 import type { ContactSubmission } from '../../../src/features/contact/contactSchema';
 import type { EmailConfig } from './config';
+import { createBlobDeliveryStore, type DeliveryStore } from './deliveryStore';
 import { EmailSendError, type EmailMessage, type EmailProvider } from './emailProvider';
 import type { EmailKind, LogFields, Logger } from './log';
 
 /** Test helpers. Never imported by function code; nothing here sends real email. */
+
+/**
+ * Local Netlify Blobs server (from `@netlify/blobs/server`) in a temporary directory,
+ * so the production `createBlobDeliveryStore` can be tested against the real client.
+ *
+ * Note: the local server checks conditions and then writes without a lock, so truly
+ * parallel conditional writes can all succeed there. Race tests against it must
+ * interleave steps deliberately instead of relying on parallel writes.
+ */
+export async function startLocalBlobs(): Promise<{
+  /** A store on a fresh site id, so tests never see each other's data. */
+  createStore: () => DeliveryStore;
+  stop: () => Promise<void>;
+}> {
+  const directory = await mkdtemp(join(tmpdir(), 'contact-blobs-'));
+  const token = 'local-test-token';
+  const server = new BlobsServer({ directory, token });
+  const { port } = await server.start();
+  const url = `http://localhost:${port}`;
+  let site = 0;
+  return {
+    createStore: () =>
+      createBlobDeliveryStore({
+        siteID: `site-${++site}`,
+        token,
+        edgeURL: url,
+        uncachedEdgeURL: url,
+      }),
+    async stop() {
+      await server.stop();
+      await rm(directory, { recursive: true, force: true });
+    },
+  };
+}
 
 export const TEST_CONFIG: EmailConfig = {
   provider: 'brevo',
