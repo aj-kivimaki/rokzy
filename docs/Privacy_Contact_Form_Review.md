@@ -17,7 +17,7 @@
 | Delivery status (submission id, state, Brevo message id, error code) | Netlify Blobs                                            | No personal data. No automatic deletion yet. **Decide a clean-up period** (e.g. 12 months).                                               |
 | Function logs                           | Netlify                                                  | Contain submission ids and error codes only; never names, addresses or message text.                                                      |
 | Emails in the company mailbox           | The company's email provider                             | Company practice. **Decision needed.**                                                                                                    |
-| Language preference                     | Visitor's browser `localStorage`                         | Already in place; must be mentioned in the notice (cookie-banner assessment is a separate open item).                                    |
+| Language preference                     | Visitor's browser: `nf_lang` cookie (`fi`/`en`) and `localStorage` | Set only when the visitor switches language; the cookie lets Netlify redirect `/`. Must be mentioned in the notice (cookie-banner assessment is a separate open item). |
 
 ## Items the privacy notice must cover
 

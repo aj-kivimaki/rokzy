@@ -2,8 +2,9 @@
  * Build step 3 of 3 (after the client build and the SSR build): writes a static HTML
  * file for every page, the localised 404 pages, sitemap.xml and robots.txt into dist/.
  *
- *   dist/index.html          root shell: language detection and redirect (unchanged
- *                            behaviour), Netlify Forms blueprint, home hreflang cluster
+ *   dist/index.html          root shell: client-side language redirect, <noscript>
+ *                            fallback to /fi, Netlify Forms blueprint, home hreflang
+ *                            cluster (the root edge function 302s `/` and /index.html)
  *   dist/fi.html, dist/fi/tapahtumat.html, dist/fi/palvelut/<slug>.html, …
  *   dist/fi/404.html, dist/en/404.html, dist/404.html   served with status 404 by the
  *                            rules in netlify.toml
@@ -134,8 +135,20 @@ for (const [language, renderPath] of Object.entries(server.NOT_FOUND_RENDER_PATH
   }
 }
 
-// Root shell: same markup as before (empty root, client-side redirect), plus metadata.
-await write('index.html', template.replace(TITLE, server.renderHeadTags(server.getRootMeta())));
+// Root shell: empty root and client-side redirect, plus metadata. The root edge function
+// answers `/` and `/index.html` with a 302, so this file is normally never served; the <noscript>
+// fallback covers the case where the shell is served anyway and JavaScript is off.
+// Root shell only, never the shared template: on other pages it would redirect away.
+const ROOT_NOSCRIPT_HEAD = '<noscript><meta http-equiv="refresh" content="0; url=/fi"></noscript>';
+const ROOT_NOSCRIPT_BODY =
+  '<noscript><p><a href="/fi" hreflang="fi" lang="fi">Suomeksi</a> · ' +
+  '<a href="/en" hreflang="en" lang="en">In English</a></p></noscript>';
+await write(
+  'index.html',
+  template
+    .replace(TITLE, `${server.renderHeadTags(server.getRootMeta())}\n    ${ROOT_NOSCRIPT_HEAD}`)
+    .replace(ROOT, `${ROOT}\n    ${ROOT_NOSCRIPT_BODY}`),
+);
 
 const sitemap = server.buildSitemap(paths, server.SITE_URL);
 await write('sitemap.xml', sitemap);

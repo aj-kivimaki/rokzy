@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderRoute } from '../test/renderRoute';
-import { LANGUAGE_STORAGE_KEY } from '../utils/languagePreference';
+import { LANGUAGE_COOKIE_NAME, LANGUAGE_STORAGE_KEY } from '../utils/languagePreference';
 
 function mockBrowserLanguages(languages: string[]) {
   vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(languages);
@@ -20,6 +20,14 @@ describe('root redirect', () => {
     mockBrowserLanguages(['fi-FI']);
     const { router } = renderRoute('/');
     await waitFor(() => expect(router.state.location.pathname).toBe('/en'));
+  });
+
+  it.each(['fi', 'en'] as const)('uses the nf_lang cookie %s first', async (language) => {
+    document.cookie = `${LANGUAGE_COOKIE_NAME}=${language}; Path=/`;
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language === 'fi' ? 'en' : 'fi');
+    mockBrowserLanguages([language === 'fi' ? 'en-GB' : 'fi-FI']);
+    const { router } = renderRoute('/');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/${language}`));
   });
 
   it('uses an English browser language', async () => {
@@ -112,6 +120,7 @@ describe('language switcher', () => {
     await screen.findByRole('heading', { level: 1, name: 'Company' });
     expect(router.state.location.pathname).toBe('/en/company');
     expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
+    expect(document.cookie).toContain(`${LANGUAGE_COOKIE_NAME}=en`);
     expect(document.documentElement.lang).toBe('en');
   });
 

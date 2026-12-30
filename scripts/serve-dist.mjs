@@ -1,9 +1,15 @@
 /**
  * Serves dist/ the way Netlify does for this site, so e2e tests see real status codes:
  *
- * - `/` → index.html; `/fi/tapahtumat` → fi/tapahtumat.html (200). Existing files win
- *   over every rule ("shadowing").
- * - Netlify Pretty URLs: `/x/` → 301 `/x` and `/x.html` → 301 `/x` when `x.html` exists.
+ * - `GET`/`HEAD` `/` and `/index.html` → the root language edge function
+ *   (netlify/edge-functions/root-language-redirect.ts), imported and run as is, so the
+ *   302, its target and its headers are the production code's. Node ≥ 22.18 loads the
+ *   `.ts` module natively. This server has no CDN: it cannot show how Netlify caches (or
+ *   does not cache) the response; only a Deploy Preview can.
+ * - `/fi/tapahtumat` → fi/tapahtumat.html (200). Existing files win over every other
+ *   rule ("shadowing").
+ * - Netlify Pretty URLs: `/x/` → 301 `/x` and `/x.html` → 301 `/x` when `x.html` exists;
+ *   `/index` → 301 `/`.
  * - No match → the 404 rules from netlify.toml, with status 404:
  *   `/fi/*` → fi/404.html, `/en/*` → en/404.html, anything else → 404.html.
  * - `POST /fi` is accepted: the contact form's endpoint (CONTACT_FORM_ENDPOINT in
@@ -19,6 +25,9 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { createGzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import rootLanguageRedirect, {
+  config as rootLanguageConfig,
+} from '../netlify/edge-functions/root-language-redirect.ts';
 
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const portFlag = process.argv.indexOf('--port');
@@ -70,6 +79,22 @@ function redirect(res, location) {
   res.end();
 }
 
+/**
+ * Runs the root edge function for a path its inline `config` matches, like Netlify.
+ * Returns false when it passes the request on (`undefined`, e.g. for a POST).
+ */
+async function runRootEdgeFunction(req, res, url) {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
+  }
+  const response = rootLanguageRedirect(new Request(url, { method: req.method, headers }));
+  if (!response) return false;
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  res.end(req.method === 'HEAD' ? undefined : await response.text());
+  return true;
+}
+
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', 'http://localhost');
@@ -78,6 +103,10 @@ createServer(async (req, res) => {
       pathname = decodeURIComponent(url.pathname);
     } catch {
       pathname = url.pathname;
+    }
+
+    if (rootLanguageConfig.path.includes(url.pathname)) {
+      if (await runRootEdgeFunction(req, res, url)) return;
     }
 
     if (req.method === 'POST' && pathname === '/fi') {
@@ -90,9 +119,9 @@ createServer(async (req, res) => {
       return;
     }
 
-    if (pathname === '/') return send(req, res, 200, await fileAt('index.html'));
-
     const bare = pathname.replace(/\/+$/, '');
+    // Netlify Pretty URLs map index.html to `/`, so `/index` 301s there (seen on a preview).
+    if (bare === '/index') return redirect(res, '/' + url.search);
     if (pathname.endsWith('/') && (await fileAt(`${bare}.html`))) {
       return redirect(res, bare + url.search);
     }

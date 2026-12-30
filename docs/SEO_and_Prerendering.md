@@ -30,7 +30,7 @@ still has to be configured or approved outside the code.
    | `dist/fi.html`, `dist/fi/tapahtumat.html`, …           | One file per page and language, including detail pages                   |
    | `dist/fi/palvelut/<slug>.html`, `dist/en/events/<slug>.html` | One per visible (non-draft) event/service per translated language     |
    | `dist/fi/404.html`, `dist/en/404.html`, `dist/404.html` | Branded 404 pages (served with status 404)                              |
-   | `dist/index.html`                                      | Root shell: unchanged client-side language detection and redirect       |
+   | `dist/index.html`                                      | Root shell: client-side redirect + `<noscript>` → `/fi` (the root edge function 302s `/` and `/index.html` first) |
    | `dist/sitemap.xml`, `dist/robots.txt`                  | Generated                                                                |
 
    It then deletes `dist/.vite` and `dist-ssr`, which are build inputs only.
@@ -162,8 +162,17 @@ new deploy picks it up through `URL`. Set `SITE_URL` only to override that.
 
 ## HTTP status codes
 
-`netlify.toml` has no SPA fallback any more. Its rules are not forced, so a real file
-always wins:
+`/` and `/index.html` are answered by the Edge Function
+`netlify/edge-functions/root-language-redirect.ts` (inline `config`: exactly those two
+paths, `GET`/`HEAD`). Edge functions run before redirect rules and static files, and a
+returned response ends the chain. Its 302 carries `Cache-Control: private, no-store` and
+`Netlify-CDN-Cache-Control: no-store`, and `cache: "manual"` is not set, so nothing is
+stored by the CDN. (An earlier version used `Language`-conditioned `[[redirects]]` for
+`/`; a Deploy Preview showed Netlify's CDN serving those cached 302s to visitors with a
+different cookie or language, so they were removed.)
+
+`netlify.toml` has no SPA fallback and only the 404 rules, which are not forced, so a
+real file always wins:
 
 ```toml
 [[redirects]]
@@ -181,12 +190,16 @@ always wins:
 | Unknown or draft slug                  | 404 (no file is generated for it)                         |
 | Item not translated into that language | 404                                                       |
 | Anything else (`/nope`, missing asset) | 404, `404.html` (Finnish markup; the browser re-renders in the detected language) |
-| `/`                                    | 200, root shell, client-side redirect as before           |
+| `/`, `/index.html` (`nf_lang=en`, or no valid cookie and first `Accept-Language` `en`/`en-*`) | 302 → `/en`, query kept, `no-store` |
+| `/`, `/index.html` (`nf_lang=fi`, or no valid cookie and anything else / no header)          | 302 → `/fi`, query kept, `no-store` |
+| `/index`                               | 301 → `/` (Netlify Pretty URLs)                           |
 | `POST /fi` (Netlify Forms)             | Handled by Netlify Forms; the blueprint is in every page  |
 
-Locally, `scripts/serve-dist.mjs` mirrors this behaviour (including gzip), and
-`npm run test:e2e` asserts the status codes. `netlify/netlifyToml.test.ts` checks the
-rules in `netlify.toml`.
+Locally, `scripts/serve-dist.mjs` mirrors this behaviour (including gzip) and runs the
+edge function module itself for `/` and `/index.html`; `npm run test:e2e` asserts the
+status codes. It has no CDN, so it cannot show caching: only a Deploy Preview can.
+`netlify/netlifyToml.test.ts` checks the rules in `netlify.toml`, and
+`netlify/rootLanguageRedirect.test.ts` the edge function.
 
 **Limitations / to verify on the first Deploy Preview:**
 
@@ -197,8 +210,18 @@ rules in `netlify.toml`.
   under Netlify → Forms after the deploy.
 - `/fi/404.html` itself is also reachable at `/fi/404` with 200 (Pretty URLs). It is
   `noindex` and not linked anywhere.
-- Netlify Forms submissions post to `/`. That path serves the static `index.html`
-  regardless of the redirect rules, as before.
+- Netlify Forms submissions post to `/fi`, which no rule redirects.
+- Root redirect, on the Deploy Preview, for both `/` and `/index.html`:
+  `curl -sI <preview>/ -H 'Accept-Language: en-GB'` → `302`, `location: /en`;
+  `-H 'Accept-Language: sv-SE,en'` → `/fi`; no header → `/fi`;
+  `-H 'Accept-Language: en-GB' -H 'Cookie: nf_lang=fi'` → `/fi`;
+  `-H 'Accept-Language: fi' -H 'Cookie: nf_lang=en'` → `/en`;
+  `-H 'Accept-Language: en-GB' -H 'Cookie: nf_lang=de'` → `/en`; `<preview>/?a=1` keeps
+  `?a=1`; `/fi`, `/en` → `200` with no `location`; the `contact` form is still listed
+  under Netlify → Forms.
+- CDN isolation: alternate many requests to `/` between visitor types (English/Finnish
+  browser, with and without `nf_lang`) without cache-busting. Every response must match
+  its own headers, and `cache-status` must never show a `hit` for `/` or `/index.html`.
 
 ## Sitemap and robots
 

@@ -6,9 +6,14 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# `/` and `/index.html` → /fi or /en: netlify/edge-functions/root-language-redirect.ts
+# (inline `config`, no [[edge_functions]] entry needed). It runs before these rules and
+# its 302 is never cached. Do not add `/` redirect rules here: Netlify's CDN cached the
+# old `Language`-conditioned 302 and served it to other visitors.
+
 # Every page is prerendered to its own HTML file (scripts/prerender.mjs), so there is
-# no SPA fallback. Netlify serves an existing file first ("shadowing": these rules are
-# not forced), e.g. /fi/tapahtumat → fi/tapahtumat.html. Anything that matches no file
+# no SPA fallback. Netlify serves an existing file first ("shadowing": these 404 rules
+# are not forced), e.g. /fi/tapahtumat → fi/tapahtumat.html. Anything that matches no file
 # gets the branded 404 page with a real HTTP 404 status, in the right language.
 # Order matters: the first matching rule wins. scripts/serve-dist.mjs mirrors these
 # rules for the e2e tests, and netlify/netlifyToml.test.ts checks them.
