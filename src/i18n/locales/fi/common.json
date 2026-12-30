@@ -72,7 +72,8 @@
       "subjectRequired": "Valitse aihe.",
       "messageRequired": "Kirjoita viestisi.",
       "tooLong": "Käytä enintään {{max}} merkkiä.",
-      "invalidCharacters": "Poista rivinvaihdot ja erikoiset ohjausmerkit."
+      "invalidCharacters": "Poista rivinvaihdot ja erikoiset ohjausmerkit.",
+      "nameInvalidCharacters": "Nimessä ei voi käyttää merkkejä <, > tai @ eikä näkymättömiä ohjausmerkkejä. Jos liitit nimen, kirjoita se uudelleen."
     },
     "characterCount": "{{count}} / {{max}} merkkiä",
     "submit": "Lähetä viesti",

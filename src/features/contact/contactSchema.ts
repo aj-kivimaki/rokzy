@@ -47,13 +47,26 @@ const SUBJECT_IDS = CONTACT_SUBJECTS.map((subject) => subject.id) as [
   ...(typeof CONTACT_SUBJECTS)[number]['id'][],
 ];
 
-// Single-line fields end up in email headers and subjects: no line breaks or control characters.
-// eslint-disable-next-line no-control-regex
-const SINGLE_LINE = /^[^\u0000-\u001f\u007f]*$/;
+/**
+ * Name characters. The name ends up in email subjects and display names, so it rejects
+ * control characters (\p{Cc}: tab, line breaks, C1 controls), format characters
+ * (\p{Cf}: bidirectional overrides and isolates, direction marks, zero-width space,
+ * word joiner, BOM, soft hyphen) and Unicode line/paragraph separators. ZWNJ and ZWJ
+ * (U+200C/U+200D) stay allowed: Persian and Indic names and emoji sequences need them.
+ * `<`, `>` and `@` are rejected so a name cannot pose as an address
+ * ("CEO <ceo@example.fi>") in display names.
+ */
+const NAME = /^(?:[\u200c\u200d]|[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>@])*$/u;
 // Multi-line text: allow tab and newline only.
 // eslint-disable-next-line no-control-regex
 const MULTI_LINE = /^[^\u0000-\u0008\u000b-\u001f\u007f]*$/;
-const PHONE = /^\+?[\d\s().-]*$/;
+// Digits, ordinary spaces, ( ) . - and an optional leading +. No tabs or line breaks.
+const PHONE = /^\+?[\d ().-]*$/;
+// Copied phone numbers often contain no-break spaces or invisible direction marks.
+const PHONE_SPACES = /[\u00a0\u2007\u202f]/g;
+const DIRECTION_MARKS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const normalizePhone = (value: string) =>
+  value.replace(PHONE_SPACES, ' ').replace(DIRECTION_MARKS, '');
 
 const requiredText = (max: number) =>
   z
@@ -63,7 +76,7 @@ const requiredText = (max: number) =>
     .max(max, { error: 'tooLong', abort: true });
 
 export const contactFormSchema = z.object({
-  name: requiredText(CONTACT_FIELD_LIMITS.name).regex(SINGLE_LINE, {
+  name: requiredText(CONTACT_FIELD_LIMITS.name).regex(NAME, {
     error: 'invalidCharacters',
   }),
   email: requiredText(CONTACT_FIELD_LIMITS.email).regex(z.regexes.email, {
@@ -71,9 +84,15 @@ export const contactFormSchema = z.object({
   }),
   phone: z
     .string()
-    .trim()
-    .max(CONTACT_FIELD_LIMITS.phone, { error: 'tooLong', abort: true })
-    .regex(PHONE, { error: 'invalidPhone' })
+    // Normalise first, so the length limit and the format apply to the cleaned value.
+    .transform(normalizePhone)
+    .pipe(
+      z
+        .string()
+        .trim()
+        .max(CONTACT_FIELD_LIMITS.phone, { error: 'tooLong', abort: true })
+        .regex(PHONE, { error: 'invalidPhone' }),
+    )
     .optional()
     .default(''),
   subject: z.enum(SUBJECT_IDS, { error: 'required' }),

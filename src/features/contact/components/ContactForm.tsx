@@ -157,7 +157,12 @@ export function ContactForm() {
       case 'invalidPhone':
         return t('contact.errors.phoneInvalid');
       case 'invalidCharacters':
-        return t('contact.errors.invalidCharacters');
+        // The name has its own character rules (no <, > or @), so its own message.
+        return t(
+          field === 'name'
+            ? 'contact.errors.nameInvalidCharacters'
+            : 'contact.errors.invalidCharacters',
+        );
     }
   };
 

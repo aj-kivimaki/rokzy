@@ -69,6 +69,40 @@ describe('contactFormSchema', () => {
     expect(errorsFor({ ...valid, phone })).toEqual({ phone: 'invalidPhone' });
   });
 
+  it.each([
+    ['a line feed', '040\n123 4567'],
+    ['a carriage return', '040\r123 4567'],
+    ['a tab', '040\t123 4567'],
+    ['fullwidth digits', '０４０ １２３'],
+    ['an ideographic space', '040\u3000123'],
+  ])('rejects a phone number containing %s', (_label, phone) => {
+    expect(errorsFor({ ...valid, phone })).toEqual({ phone: 'invalidPhone' });
+  });
+
+  it.each([
+    ['no-break spaces', '+358\u00a040\u00a0123\u00a04567'],
+    ['figure spaces', '+358\u200740\u2007123\u20074567'],
+    ['narrow no-break spaces', '+358\u202f40\u202f123\u202f4567'],
+    ['direction marks (copied from a contacts app)', '\u202a+358 40 123 4567\u202c'],
+    ['isolates and marks', '\u2066+358\u200e 40 123\u200f 4567\u2069'],
+  ])('normalises a phone number with %s', (_label, phone) => {
+    expect(contactFormSchema.parse({ ...valid, phone }).phone).toBe('+358 40 123 4567');
+  });
+
+  it('applies the phone length limit to the normalised value', () => {
+    const limit = CONTACT_FIELD_LIMITS.phone;
+    // Direction marks are removed before measuring: the digits alone are at the limit.
+    const marked = `\u202a${'1'.repeat(limit)}\u202c`;
+    expect(contactFormSchema.parse({ ...valid, phone: marked }).phone).toBe('1'.repeat(limit));
+    expect(errorsFor({ ...valid, phone: `\u202a${'1'.repeat(limit + 1)}\u202c` })).toEqual({
+      phone: 'tooLong',
+    });
+    // No-break spaces become ordinary spaces, which count.
+    const spaced = `${'1'.repeat(limit - 1)}\u00a01`;
+    expect(errorsFor({ ...valid, phone: spaced })).toEqual({ phone: 'tooLong' });
+    expect(errorsFor({ ...valid, phone: `${'1'.repeat(limit - 2)}\u00a01` })).toEqual({});
+  });
+
   it('enforces maximum lengths', () => {
     expect(
       errorsFor({
@@ -112,6 +146,58 @@ describe('contactFormSchema', () => {
     expect(errorsFor({ ...valid, name: 'Maija\nBcc: x@example.com' })).toEqual({
       name: 'invalidCharacters',
     });
+  });
+
+  it.each([
+    'Maija Meikäläinen',
+    'Meika\u0308la\u0308inen', // decomposed: combining diaeresis
+    "Seán O'Brien",
+    'Seán O\u2019Brien', // typographic apostrophe
+    'Jean-Luc Picard',
+    'Dr. Jane Smith Jr.',
+    'Åsa Øster',
+    'Zoë Ñúñez',
+    'Ελένη Παπαδοπούλου',
+    'Анна Иванова',
+    'محمد علي',
+    'דוד כהן',
+    '李小龙',
+    '山田\u3000太郎', // ideographic space
+    'مهر\u200cنوش', // Persian, with ZWNJ
+    'क्\u200dष', // Devanagari, with ZWJ
+    'Maija 👩\u200d🎤', // emoji ZWJ sequence
+    'Maija\u00a0Meikäläinen', // no-break space
+  ])('accepts the name %s', (name) => {
+    expect(errorsFor({ ...valid, name })).toEqual({});
+  });
+
+  it.each([
+    ['a tab', 'Maija\tMeikäläinen'],
+    ['a carriage return', 'Maija\rMeikäläinen'],
+    ['NEL (U+0085)', 'Maija\u0085Meikäläinen'],
+    ['a C1 control (U+009B)', 'Maija\u009bMeikäläinen'],
+    ['a line separator (U+2028)', 'Maija\u2028Meikäläinen'],
+    ['a paragraph separator (U+2029)', 'Maija\u2029Meikäläinen'],
+    ['a right-to-left override (U+202E)', 'Maija\u202eMeikäläinen'],
+    ['a left-to-right isolate (U+2066)', 'Maija\u2066Meikäläinen'],
+    ['a pop directional isolate (U+2069)', 'Maija\u2069Meikäläinen'],
+    ['a left-to-right mark (U+200E)', 'Maija\u200eMeikäläinen'],
+    ['a right-to-left mark (U+200F)', 'Maija\u200fMeikäläinen'],
+    ['a zero-width space (U+200B)', 'Maija\u200bMeikäläinen'],
+    ['a word joiner (U+2060)', 'Maija\u2060Meikäläinen'],
+    ['a BOM inside the name (U+FEFF)', 'Maija\ufeffMeikäläinen'],
+    ['a soft hyphen (U+00AD)', 'Mai\u00adja'],
+    ['an Arabic letter mark (U+061C)', 'Maija\u061cMeikäläinen'],
+    ['a tag character (U+E0041)', 'Maija\u{e0041}Meikäläinen'],
+    ['an address in angle brackets', 'CEO <ceo@example.fi>'],
+    ['a greater-than sign', 'Maija > Matti'],
+    ['an at sign', 'Maija @ Firma Oy'],
+  ])('rejects a name containing %s', (_label, name) => {
+    expect(errorsFor({ ...valid, name })).toEqual({ name: 'invalidCharacters' });
+  });
+
+  it('trims invisible characters at the edges of the name instead of rejecting them', () => {
+    expect(contactFormSchema.parse({ ...valid, name: '\ufeffMaija\u00a0' }).name).toBe('Maija');
   });
 
   it('allows line breaks but not control characters in the message', () => {
