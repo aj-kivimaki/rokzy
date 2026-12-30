@@ -1,7 +1,7 @@
 # Netlify Functions: contact form email
 
 ```text
-Browser ──POST / (urlencoded)──▶ Netlify Forms ──spam filter + honeypot──▶ verified submission
+Browser ──POST /fi (urlencoded)─▶ Netlify Forms ──spam filter + honeypot──▶ verified submission
                                                                               │
                                    submission-created (event function) ◀──────┘
                                       │ Zod validation, dedup via Netlify Blobs
