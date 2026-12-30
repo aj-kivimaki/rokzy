@@ -72,7 +72,8 @@
       "subjectRequired": "Choose a subject.",
       "messageRequired": "Enter your message.",
       "tooLong": "Use at most {{max}} characters.",
-      "invalidCharacters": "Remove line breaks and special control characters."
+      "invalidCharacters": "Remove line breaks and special control characters.",
+      "nameInvalidCharacters": "Names can't contain <, > or @, or invisible control characters. If you pasted your name, try typing it instead."
     },
     "characterCount": "{{count}} / {{max}} characters",
     "submit": "Send message",

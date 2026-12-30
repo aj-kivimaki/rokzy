@@ -134,6 +134,52 @@ describe('invalid submissions', () => {
     expect(t.logger.serialized()).not.toContain('maija-at-example');
   });
 
+  it.each([
+    ['a right-to-left override', 'Maija\u202eMeikäläinen'],
+    ['a zero-width space', 'Maija\u200bMeikäläinen'],
+    ['a line separator', 'Maija\u2028Meikäläinen'],
+    ['an address-like display name', 'CEO <ceo@example.fi>'],
+  ])(
+    'rejects a name containing %s before any storage or email, logging the field name only',
+    async (_label, name) => {
+      const t = setup();
+      const result = await handleSubmissionEvent(event({ name }), t.deps);
+      expect(result.status).toBe(200);
+      expect(t.provider.sent).toHaveLength(0);
+      expect(t.store.pending.size).toBe(0);
+      expect(t.store.deliveries.size).toBe(0);
+      expect(t.logger.entries).toEqual([
+        {
+          level: 'error',
+          event: 'submission.invalid',
+          fields: { submission: 'sub-1', fields: ['name'] },
+        },
+      ]);
+      expect(t.logger.serialized()).not.toContain('Meikäläinen');
+      expect(t.logger.serialized()).not.toContain('ceo@example.fi');
+    },
+  );
+
+  it('rejects a phone number containing a line break on the server', async () => {
+    const t = setup();
+    await handleSubmissionEvent(event({ phone: '040 123\nAihe: muu' }), t.deps);
+    expect(t.provider.sent).toHaveLength(0);
+    expect(t.logger.entries[0]).toMatchObject({
+      event: 'submission.invalid',
+      fields: { fields: ['phone'] },
+    });
+  });
+
+  it('sends a normalised phone number in the notification', async () => {
+    const t = setup();
+    await handleSubmissionEvent(
+      event({ phone: '\u202a+358\u00a040\u00a0123\u00a04567\u202c' }),
+      t.deps,
+    );
+    const notification = t.provider.sent.find((m) => m.tags.includes('contact-notification'));
+    expect(notification?.text).toContain('Puhelin: +358 40 123 4567\n');
+  });
+
   it('falls back to a content hash when the submission id is missing', async () => {
     const t = setup();
     await handleSubmissionEvent(event({}, { id: undefined }), t.deps);

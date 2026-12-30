@@ -124,6 +124,88 @@ describe('contact form validation', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('accepts a pasted phone number with no-break spaces and direction marks, and posts it normalised', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    const { user } = await renderContact();
+    await fillValidForm(user);
+    await user.click(screen.getByRole('textbox', { name: 'Phone (optional)' }));
+    await user.paste('\u202a+358\u00a040\u202f123\u20074567\u202c');
+    await user.click(submitButton());
+
+    expect(await screen.findByRole('heading', { name: 'Message sent' })).toBeVisible();
+    expect(new URLSearchParams(String(fetchMock.mock.calls[0]![1]?.body)).get('phone')).toBe(
+      '+358 40 123 4567',
+    );
+  });
+
+  it('rejects a pasted phone number containing a tab', async () => {
+    const { user } = await renderContact();
+    await fillValidForm(user);
+    const phone = screen.getByRole('textbox', { name: 'Phone (optional)' });
+    await user.click(phone);
+    await user.paste('040\t123 4567');
+    await user.click(submitButton());
+
+    expect(phone).toHaveAccessibleDescription(/Enter a valid phone number/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('explains which characters a name cannot contain', async () => {
+    const { user } = await renderContact();
+    await fillValidForm(user);
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'CEO <ceo@example.fi>');
+    await user.click(submitButton());
+
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription(
+      "Names can't contain <, > or @, or invisible control characters. If you pasted your name, try typing it instead.",
+    );
+    expect(name).toHaveFocus();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the Finnish name-character error on Finnish pages', async () => {
+    const { user } = await renderContact('/fi/yhteydenotto');
+    await fillValidForm(user, 'fi');
+    const name = screen.getByRole('textbox', { name: 'Nimi' });
+    await user.clear(name);
+    await user.click(name);
+    await user.paste('Maija\u202eMeikäläinen');
+    await user.click(submitButton('Lähetä viesti'));
+
+    expect(name).toHaveAccessibleDescription(
+      'Nimessä ei voi käyttää merkkejä <, > tai @ eikä näkymättömiä ohjausmerkkejä. Jos liitit nimen, kirjoita se uudelleen.',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the message field rules and error text unchanged', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    const { user } = await renderContact();
+    await fillValidForm(user);
+    const message = screen.getByRole('textbox', { name: 'Message' });
+    await user.clear(message);
+    await user.click(message);
+    await user.paste('bad \u0001 byte');
+    await user.click(submitButton());
+
+    expect(message).toHaveAccessibleDescription(
+      /Remove line breaks and special control characters\./,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Tabs, line breaks and <, >, @ remain allowed in the message.
+    await user.clear(message);
+    await user.paste('Line 1\nLine 2\twith a tab, <tags> & mail@example.com');
+    await user.click(submitButton());
+    expect(await screen.findByRole('heading', { name: 'Message sent' })).toBeVisible();
+    expect(new URLSearchParams(String(fetchMock.mock.calls[0]![1]?.body)).get('message')).toBe(
+      'Line 1\nLine 2\twith a tab, <tags> & mail@example.com',
+    );
+  });
+
   it('clears an error once the field is corrected', async () => {
     const { user } = await renderContact();
     await user.click(submitButton());
