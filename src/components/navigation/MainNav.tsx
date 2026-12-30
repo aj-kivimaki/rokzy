@@ -4,12 +4,15 @@ import { useCurrentLanguage } from '../../i18n/useCurrentLanguage';
 import { pathFor, type PageKey } from '../../routes/routeTable';
 import styles from './MainNav.module.css';
 
+/**
+ * Shared by the desktop footer and the mobile menu. The privacy notice is deliberately
+ * not listed: it is linked from the note under the contact form (route unchanged).
+ */
 const NAV_ITEMS = [
   'events',
   'services',
   'company',
   'contact',
-  'privacy',
 ] as const satisfies readonly PageKey[];
 
 interface MainNavProps {

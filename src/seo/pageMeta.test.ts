@@ -72,8 +72,8 @@ describe('static pages', () => {
     expect(meta('/fi/tapahtumat/').canonical).toBe(`${SITE}/fi/tapahtumat`);
   });
 
-  it.each(['/fi/tietosuoja', '/en/privacy', '/fi/yhteydenotto', '/en/contact'])(
-    'marks the placeholder page %s noindex without canonical or hreflang',
+  it.each(['/fi/tietosuoja', '/en/privacy'])(
+    'keeps the privacy notice %s noindex without canonical or hreflang',
     (path) => {
       const page = meta(path);
       expect(page.indexable).toBe(false);
@@ -82,6 +82,17 @@ describe('static pages', () => {
       expect(page.og.url).toBeUndefined();
     },
   );
+
+  it('makes the contact pages indexable, with canonical and hreflang', () => {
+    const page = meta('/fi/yhteydenotto');
+    expect(page.indexable).toBe(true);
+    expect(page.canonical).toBe(`${SITE}/fi/yhteydenotto`);
+    expect(page.alternates).toEqual([
+      { hrefLang: 'fi', href: `${SITE}/fi/yhteydenotto` },
+      { hrefLang: 'en', href: `${SITE}/en/contact` },
+    ]);
+    expect(meta('/en/contact').canonical).toBe(`${SITE}/en/contact`);
+  });
 
   it('derives indexability from contentStatus only', () => {
     for (const page of Object.keys(PAGE_METADATA) as PageKey[]) {

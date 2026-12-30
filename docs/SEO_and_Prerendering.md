@@ -123,15 +123,20 @@ this. `validateContent` only refuses content whose copy contains `[PLACEHOLDER]`
 
 Current status:
 
-| Page                     | FI          | EN          | Pending                                         |
-| ------------------------ | ----------- | ----------- | ----------------------------------------------- |
-| Home                     | ready       | placeholder | English slogan                                  |
-| Events                   | ready       | ready       |                                                 |
-| Services                 | ready       | ready       |                                                 |
-| Live & Lauteet           | placeholder | placeholder | Full description, image                         |
-| Company                  | placeholder | placeholder | Company copy, founder portrait                  |
-| Contact                  | placeholder | placeholder | Short privacy notice under the form             |
-| Privacy                  | placeholder | placeholder | Approved privacy notice                         |
+| Page           | FI          | EN          | Pending                                                                 |
+| -------------- | ----------- | ----------- | ----------------------------------------------------------------------- |
+| Home           | ready       | ready       |                                                                         |
+| Events         | ready       | ready       |                                                                         |
+| Services       | ready       | ready       |                                                                         |
+| Live & Lauteet | ready       | ready       | Image                                                                   |
+| Company        | ready       | ready       | Founder portrait                                                        |
+| Contact        | ready       | ready       | Final subject list (client to confirm)                                  |
+| Privacy        | placeholder | placeholder | Notice published; noindex until the company approves it (below)        |
+
+The privacy notice is real, published copy. It keeps `contentStatus: 'placeholder'`
+only to stay `noindex` and out of the sitemap until the items in
+[`Privacy_Contact_Form_Review.md`](Privacy_Contact_Form_Review.md#d-items-requiring-company-confirmation-before-the-notice-is-final)
+are confirmed. It contains no placeholder text.
 
 Missing images alone do not make a page a placeholder; they show a marked placeholder
 frame and are tracked in the client content list.

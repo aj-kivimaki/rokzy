@@ -92,7 +92,8 @@ describe('Live & Lauteet detail page', () => {
     expect(
       screen.getByText(/Palvelu toteutetaan yksityisellä mökkialueella Joutsassa\./),
     ).toBeVisible();
-    expect(screen.getByText('Lisätietoja ja varaukset sähköpostitse.')).toBeVisible();
+    // Removed as redundant: the booking button below the text serves this purpose.
+    expect(screen.queryByText('Lisätietoja ja varaukset sähköpostitse.')).not.toBeInTheDocument();
     expect(screen.queryByText(/PAIKKAMERKKI/)).not.toBeInTheDocument();
     expect(screen.getByText('Ystäväporukoille, työyhteisöille ja virkistyspäiviin')).toBeVisible();
     expect(screen.getByRole('link', { name: /Kaikki palvelut/ })).toHaveAttribute(
@@ -112,8 +113,8 @@ describe('Live & Lauteet detail page', () => {
     ).toBeVisible();
     expect(screen.getByText('Private cottage venue in Joutsa, Finland')).toBeVisible();
     expect(
-      screen.getByText('For further information and bookings, please contact us by email.'),
-    ).toBeVisible();
+      screen.queryByText('For further information and bookings, please contact us by email.'),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/PLACEHOLDER/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Joutsassa/)).not.toBeInTheDocument();
   });
