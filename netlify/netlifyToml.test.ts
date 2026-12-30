@@ -26,25 +26,16 @@ describe('netlify.toml', () => {
     expect(redirects().filter((rule) => rule.status === 200)).toEqual([]);
   });
 
-  it('redirects only `/`, temporarily and forced, English first, before any 404 rule', () => {
-    const rules = redirects();
-    expect(rules.slice(0, 2)).toEqual([
-      {
-        from: '/',
-        to: '/en',
-        status: 302,
-        force: true,
-        conditions: '{Language = ["en"]}',
-      },
-      { from: '/', to: '/fi', status: 302, force: true, conditions: undefined },
-    ]);
-    // Nothing else is forced or permanent, and no rule can redirect /fi or /en again.
-    expect(rules.slice(2).filter((rule) => rule.force || rule.status === 301)).toEqual([]);
-    expect(rules.filter((rule) => rule.from === '/fi' || rule.from === '/en')).toEqual([]);
+  it('has no rules for `/`: the edge function is the only root redirect', () => {
+    // Language-conditioned rules for `/` had their 302 shared through the CDN cache.
+    expect(redirects().filter((rule) => rule.from === '/' || rule.conditions)).toEqual([]);
+    expect(redirects().filter((rule) => rule.force)).toEqual([]);
+    // No netlify.toml declaration that could reorder it or enable `cache = "manual"`.
+    expect(toml).not.toMatch(/^\s*\[\[edge_functions\]\]/m);
   });
 
   it('serves the localised 404 pages with status 404, without overriding real files', () => {
-    expect(redirects().slice(2)).toEqual([
+    expect(redirects()).toEqual([
       { from: '/fi/*', to: '/fi/404.html', status: 404, force: false, conditions: undefined },
       { from: '/en/*', to: '/en/404.html', status: 404, force: false, conditions: undefined },
       { from: '/*', to: '/404.html', status: 404, force: false, conditions: undefined },

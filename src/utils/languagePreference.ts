@@ -4,9 +4,9 @@ export const LANGUAGE_STORAGE_KEY = 'rokzy.language';
 
 /**
  * Cookie holding the visitor's manually chosen language (`fi` or `en`), and nothing else.
- * The name is Netlify's: `nf_lang` overrides the browser language that Netlify's
- * `Language` redirect condition sees, so the forced `/` redirects in netlify.toml honour
- * the choice before any JavaScript runs. scripts/serve-dist.mjs mirrors this locally.
+ * The root edge function (netlify/edge-functions/root-language-redirect.ts) reads it, so
+ * the `/` redirect honours the choice before any JavaScript runs. Only exact `fi`/`en`
+ * values count there and here.
  */
 export const LANGUAGE_COOKIE_NAME = 'nf_lang';
 
@@ -111,7 +111,7 @@ export function matchBrowserLanguage(tag: string): Language | null {
  * Only the primary browser language is considered ("other languages → /fi"), so a visitor
  * with ["sv", "en"] gets Finnish. See README "Open decisions".
  *
- * In production Netlify answers `/` with a 302 before this runs (netlify.toml); this is
+ * In production the root edge function answers `/` with a 302 before this runs; this is
  * the client-side equivalent for `npm run dev` and in-app navigation to `/`.
  */
 export function resolveInitialLanguage(

@@ -77,7 +77,7 @@ test.describe('prerendered HTML', () => {
   });
 
   test('the root shell keeps the Forms blueprint and has no prerendered content', () => {
-    // Read from disk: Netlify answers / with a 302 (netlify.toml), but still parses this
+    // Read from disk: the root edge function answers / with a 302, but Netlify still parses this
     // file for the Forms blueprint at deploy time.
     const html = readFileSync(resolve('dist/index.html'), 'utf8');
     expect(html).toContain('<div id="root"></div>');

@@ -1,13 +1,15 @@
 /**
  * Serves dist/ the way Netlify does for this site, so e2e tests see real status codes:
  *
- * - `GET /` → 302 to `/en` or `/fi`, the forced rules at the top of netlify.toml, with
- *   the query string kept: a valid `nf_lang` cookie (`fi`/`en`) wins, then the FIRST
- *   `Accept-Language` entry (`en`/`en-*` → `/en`), else `/fi`. Netlify's own matching is
- *   only approximated here; verify it on a Deploy Preview.
+ * - `GET`/`HEAD` `/` and `/index.html` → the root language edge function
+ *   (netlify/edge-functions/root-language-redirect.ts), imported and run as is, so the
+ *   302, its target and its headers are the production code's. Node ≥ 22.18 loads the
+ *   `.ts` module natively. This server has no CDN: it cannot show how Netlify caches (or
+ *   does not cache) the response; only a Deploy Preview can.
  * - `/fi/tapahtumat` → fi/tapahtumat.html (200). Existing files win over every other
  *   rule ("shadowing").
- * - Netlify Pretty URLs: `/x/` → 301 `/x` and `/x.html` → 301 `/x` when `x.html` exists.
+ * - Netlify Pretty URLs: `/x/` → 301 `/x` and `/x.html` → 301 `/x` when `x.html` exists;
+ *   `/index` → 301 `/`.
  * - No match → the 404 rules from netlify.toml, with status 404:
  *   `/fi/*` → fi/404.html, `/en/*` → en/404.html, anything else → 404.html.
  * - `POST /fi` is accepted: the contact form's endpoint (CONTACT_FORM_ENDPOINT in
@@ -23,6 +25,9 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { createGzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import rootLanguageRedirect, {
+  config as rootLanguageConfig,
+} from '../netlify/edge-functions/root-language-redirect.ts';
 
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const portFlag = process.argv.indexOf('--port');
@@ -69,32 +74,20 @@ function send(req, res, status, file) {
   (gzip ? stream.pipe(createGzip()) : stream).pipe(res);
 }
 
-function redirect(res, location, status = 301) {
-  res.writeHead(status, { Location: location });
+function redirect(res, location) {
+  res.writeHead(301, { Location: location });
   res.end();
 }
 
-/** `nf_lang` from the Cookie header, if it is a supported language. */
-function cookieLanguage(cookieHeader = '') {
-  for (const part of cookieHeader.split(';')) {
-    const separator = part.indexOf('=');
-    if (separator === -1 || part.slice(0, separator).trim() !== 'nf_lang') continue;
-    const value = part.slice(separator + 1).trim();
-    return value === 'fi' || value === 'en' ? value : null;
+/** Runs the root edge function for a request its inline `config` matches, like Netlify. */
+async function runRootEdgeFunction(req, res, url) {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
   }
-  return null;
-}
-
-/** Netlify's `Language` condition: only the first Accept-Language entry, quality ignored. */
-function firstAcceptLanguage(header = '') {
-  return header.split(',')[0].split(';')[0].trim().toLowerCase().split('-')[0];
-}
-
-/** Destination of the forced `/` redirect in netlify.toml. */
-function rootLanguage(req) {
-  const saved = cookieLanguage(req.headers.cookie);
-  if (saved) return saved;
-  return firstAcceptLanguage(req.headers['accept-language']) === 'en' ? 'en' : 'fi';
+  const response = rootLanguageRedirect(new Request(url, { method: req.method, headers }));
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  res.end(req.method === 'HEAD' ? undefined : await response.text());
 }
 
 createServer(async (req, res) => {
@@ -107,6 +100,13 @@ createServer(async (req, res) => {
       pathname = url.pathname;
     }
 
+    if (
+      rootLanguageConfig.path.includes(url.pathname) &&
+      rootLanguageConfig.method.includes(req.method)
+    ) {
+      return runRootEdgeFunction(req, res, url);
+    }
+
     if (req.method === 'POST' && pathname === '/fi') {
       req.resume();
       res.writeHead(200).end();
@@ -117,9 +117,9 @@ createServer(async (req, res) => {
       return;
     }
 
-    if (pathname === '/') return redirect(res, `/${rootLanguage(req)}${url.search}`, 302);
-
     const bare = pathname.replace(/\/+$/, '');
+    // Netlify Pretty URLs map index.html to `/`, so `/index` 301s there (seen on a preview).
+    if (bare === '/index') return redirect(res, '/' + url.search);
     if (pathname.endsWith('/') && (await fileAt(`${bare}.html`))) {
       return redirect(res, bare + url.search);
     }

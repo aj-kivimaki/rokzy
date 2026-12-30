@@ -40,7 +40,7 @@ async function fillForm(page: Page, labels: Record<'name' | 'email' | 'message',
 const EN = { name: 'Name', email: 'Email', message: 'Message' };
 const FI = { name: 'Nimi', email: 'Sähköposti', message: 'Viesti' };
 
-// The root shell is read from disk: Netlify 302s `/`, but parses dist/index.html for
+// The root shell is read from disk: the edge function 302s `/`, but Netlify parses dist/index.html for
 // the blueprint at deploy time.
 for (const path of ['dist/index.html', ENDPOINT]) {
   test(`the production build serves the Netlify Forms blueprint at ${path}`, async ({

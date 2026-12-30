@@ -102,6 +102,7 @@ src/
 └── utils/             language preference, useIsClient
 tests/e2e/             Playwright specs
 netlify/
+├── edge-functions/    root-language-redirect (`/` and `/index.html` → /fi or /en)
 ├── functions/         submission-created (event), retry-contact-emails (scheduled), README
 └── lib/contact/       delivery logic, Brevo adapter, Blobs store, email templates (+ tests)
 ```
@@ -114,17 +115,22 @@ netlify/
 - **`src/routes/routeTable.ts`** maps each page to its Finnish and English URL segment.
   The router, navigation and language switcher all build paths from it. To rename a
   URL, change it there.
-- **`/`** redirects with a temporary **302 on Netlify** (forced rules in `netlify.toml`),
-  before any HTML or JavaScript loads, keeping the query string: the `nf_lang` cookie
-  (`fi`/`en`), then the browser's _first_ `Accept-Language` entry (`en`/`en-*` → `/en`,
-  anything else → `/fi`), then `/fi`. The React index route does the same on the client
+- **`/`** (and `/index.html`) redirects with a temporary **302** from a Netlify Edge
+  Function, `netlify/edge-functions/root-language-redirect.ts`, before any HTML or
+  JavaScript loads, keeping the query string: the `nf_lang` cookie if exactly `fi` or
+  `en` (anything else is ignored), then the browser's _first_ `Accept-Language` entry
+  (`en`/`en-*` → `/en`, anything else → `/fi`), then `/fi`. It is decided per request and
+  sent with `Cache-Control: private, no-store` and `Netlify-CDN-Cache-Control: no-store`;
+  edge function caching (`cache: "manual"`) is deliberately not enabled. Do not move it
+  back into `netlify.toml` redirect rules: Netlify's CDN shared those cached 302s between
+  visitors with different cookies and languages. The React index route does the same on the client
   (`npm run dev`, in-app navigation), reading the cookie, then `localStorage`
   (`rokzy.language`), then `navigator.languages`.
 - **Language preference** is stored only when the visitor uses the language switcher:
   the `nf_lang` cookie (`Path=/`, `SameSite=Lax`, `Secure` on HTTPS, one year) and
   `localStorage` `rokzy.language`. A choice saved only in `localStorage` (before the
   cookie existed) is copied into the cookie by any page that loads. No other cookies.
-  **Migration limitation:** Netlify redirects `/` before JavaScript runs, so such a
+  **Migration limitation:** the edge function redirects `/` before JavaScript runs, so such a
   visitor's _first_ visit to `/` follows `Accept-Language`; the page they land on writes
   the cookie and every later visit honours it. The landing page is not switched
   client-side: the URL stays the source of truth, and there is no second redirect.
@@ -137,9 +143,9 @@ netlify/
   outside both use the detected language.
 - **Prerendering**: every page is built to its own HTML file (`dist/fi/tapahtumat.html`
   etc.) with its content and metadata, then hydrated in the browser. Netlify serves the
-  files directly; `netlify.toml` has only the `/` redirects and the 404 rules (no SPA
-  fallback). The root shell `dist/index.html` keeps a client-side redirect and a
-  `<noscript>` fallback to `/fi` in case it is ever served. Details: [`docs/SEO_and_Prerendering.md`](docs/SEO_and_Prerendering.md).
+  files directly; `netlify.toml` has only the 404 rules (no SPA fallback). The root
+  shell `dist/index.html` keeps a client-side redirect and a `<noscript>` fallback to
+  `/fi` in case it is ever served. Details: [`docs/SEO_and_Prerendering.md`](docs/SEO_and_Prerendering.md).
 - Page routes other than home and 404 are code-split (`lazy`); the prerender links each
   page's chunk so it is styled before hydration.
 

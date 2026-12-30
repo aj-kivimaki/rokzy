@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** The build served by the Playwright web server (see playwright.config.ts). */
 const DIST = path.resolve('dist');
-/** dist/index.html: never served at / any more (Netlify 302s first), so read it from disk. */
+/** dist/index.html: never served at / or /index.html (the edge function 302s), so read it from disk. */
 const rootShell = () => readFileSync(path.join(DIST, 'index.html'), 'utf8');
 
 const ROUTES = [
@@ -24,70 +24,113 @@ const ROUTES = [
 const h1 = (page: Page) => page.getByRole('heading', { level: 1 });
 
 /**
- * `GET /` with exactly these headers and no redirect following, so a test controls whether
- * Accept-Language and Cookie are sent at all (browsers and Playwright's request context
- * always add Accept-Language).
+ * A request with exactly these headers and no redirect following, so a test controls
+ * whether Accept-Language and Cookie are sent at all (browsers and Playwright's request
+ * context always add Accept-Language).
  */
-function getRoot(search: string, headers: Record<string, string>) {
-  return new Promise<{ status: number; location: string | undefined }>((resolve, reject) => {
-    const target = new URL(`/${search}`, test.info().project.use.baseURL);
-    http
-      .get(target, { headers }, (response) => {
-        response.resume();
-        resolve({ status: response.statusCode ?? 0, location: response.headers.location });
-      })
-      .on('error', reject);
-  });
+function getRaw(target: string, headers: Record<string, string>) {
+  return new Promise<{ status: number; location: string | undefined; cache: string | undefined }>(
+    (resolve, reject) => {
+      http
+        .get(new URL(target, test.info().project.use.baseURL), { headers }, (response) => {
+          response.resume();
+          resolve({
+            status: response.statusCode ?? 0,
+            location: response.headers.location,
+            cache: response.headers['cache-control'],
+          });
+        })
+        .on('error', reject);
+    },
+  );
 }
 
-test.describe('root redirect (HTTP, mirrors the forced 302 rules in netlify.toml)', () => {
+const EN = 'en-GB,en;q=0.9';
+const FI = 'fi-FI,fi;q=0.9,en;q=0.8';
+
+/** The root edge function (netlify/edge-functions/root-language-redirect.ts), run by serve-dist. */
+test.describe('root redirect (HTTP, the edge function as served locally)', () => {
   const CASES: [string, Record<string, string>, string][] = [
     [
       'cookie nf_lang=fi beats an English browser',
-      { cookie: 'nf_lang=fi', 'accept-language': 'en-GB,en' },
+      { cookie: 'nf_lang=fi', 'accept-language': EN },
       '/fi',
     ],
     [
       'cookie nf_lang=en beats a Finnish browser',
-      { cookie: 'a=1; nf_lang=en', 'accept-language': 'fi-FI' },
+      { cookie: 'a=1; nf_lang=en', 'accept-language': FI },
       '/en',
     ],
-    ['an invalid cookie is ignored', { cookie: 'nf_lang=de', 'accept-language': 'en-GB' }, '/en'],
-    ['browser language en-GB', { 'accept-language': 'en-GB,en;q=0.9' }, '/en'],
-    ['browser language en', { 'accept-language': 'en' }, '/en'],
     [
-      'browser language sv-SE,en (only the first entry counts)',
-      { 'accept-language': 'sv-SE,en' },
+      'an invalid cookie falls back to Accept-Language (en)',
+      { cookie: 'nf_lang=de', 'accept-language': EN },
+      '/en',
+    ],
+    [
+      'an invalid cookie falls back to Accept-Language (fi)',
+      { cookie: 'nf_lang=EN', 'accept-language': FI },
       '/fi',
     ],
-    ['browser language fi-FI', { 'accept-language': 'fi-FI,fi;q=0.9,en;q=0.8' }, '/fi'],
+    [
+      'an empty cookie falls back to Accept-Language',
+      { cookie: 'nf_lang=', 'accept-language': EN },
+      '/en',
+    ],
+    ['browser language en-GB', { 'accept-language': EN }, '/en'],
+    ['browser language en', { 'accept-language': 'en' }, '/en'],
+    ['browser language fi-FI', { 'accept-language': FI }, '/fi'],
+    ['unsupported first language sv-SE,en', { 'accept-language': 'sv-SE,en;q=0.8' }, '/fi'],
     ['no cookie and no Accept-Language', {}, '/fi'],
   ];
-  for (const [name, headers, location] of CASES) {
-    test(`${name} → 302 ${location}`, async () => {
-      expect(await getRoot('', headers)).toEqual({ status: 302, location });
+  for (const target of ['/', '/index.html']) {
+    for (const [name, headers, location] of CASES) {
+      test(`${target}: ${name} → 302 ${location}`, async () => {
+        expect(await getRaw(target, headers)).toEqual({
+          status: 302,
+          location,
+          cache: 'private, no-store',
+        });
+      });
+    }
+
+    test(`${target}: keeps the query string`, async () => {
+      expect((await getRaw(`${target}?utm_source=x&a=1`, { 'accept-language': EN })).location).toBe(
+        '/en?utm_source=x&a=1',
+      );
+      expect((await getRaw(`${target}?utm_source=x`, {})).location).toBe('/fi?utm_source=x');
     });
   }
 
-  test('keeps the query string', async () => {
-    expect(await getRoot('?utm_source=x&a=1', { 'accept-language': 'en-GB' })).toEqual({
-      status: 302,
-      location: '/en?utm_source=x&a=1',
-    });
-    expect(await getRoot('?utm_source=x', {})).toEqual({
-      status: 302,
-      location: '/fi?utm_source=x',
-    });
+  test('does not redirect /fi, /en, deep routes or other files', async ({ request }) => {
+    for (const target of [
+      '/fi',
+      '/en',
+      '/fi/yhteydenotto',
+      '/en/contact',
+      '/en/services/live-and-lauteet',
+      '/sitemap.xml',
+    ]) {
+      const response = await request.get(target, {
+        maxRedirects: 0,
+        headers: { cookie: 'nf_lang=en', 'accept-language': EN },
+      });
+      expect(response.status(), target).toBe(200);
+      expect(response.headers().location, target).toBeUndefined();
+    }
   });
 
-  test('does not redirect /fi, /en or other existing routes', async ({ request }) => {
-    for (const path of ['/fi', '/en', '/fi/yhteydenotto', '/en/contact', '/sitemap.xml']) {
-      const response = await request.get(path, {
+  test('/index goes to / (Netlify Pretty URLs), never to the root shell', async () => {
+    expect(await getRaw('/index?a=1', {})).toMatchObject({ status: 301, location: '/?a=1' });
+  });
+
+  test('unknown paths stay real 404s, whatever the cookie', async ({ request }) => {
+    for (const target of ['/nope', '/fi/ei-ole']) {
+      const response = await request.get(target, {
         maxRedirects: 0,
-        headers: { cookie: 'nf_lang=en', 'accept-language': 'en-GB' },
+        headers: { cookie: 'nf_lang=en', 'accept-language': EN },
       });
-      expect(response.status(), path).toBe(200);
-      expect(response.headers().location, path).toBeUndefined();
+      expect(response.status(), target).toBe(404);
+      expect(response.headers().location, target).toBeUndefined();
     }
   });
 });
@@ -118,7 +161,7 @@ test.describe('root redirect (browser)', () => {
       const nfLang = async () =>
         (await context.cookies()).find((cookie) => cookie.name === 'nf_lang')?.value;
 
-      // Known limitation: Netlify redirects / before any JavaScript runs and cannot read
+      // Known limitation: the edge function redirects / before any JavaScript runs and cannot read
       // localStorage, so the first visit follows Accept-Language (fi-FI → /fi). The page
       // is not switched afterwards: the URL stays the source of truth.
       await page.goto('/');

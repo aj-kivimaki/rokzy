@@ -4,7 +4,7 @@
  *
  *   dist/index.html          root shell: client-side language redirect, <noscript>
  *                            fallback to /fi, Netlify Forms blueprint, home hreflang
- *                            cluster (Netlify normally 302s `/` before serving it)
+ *                            cluster (the root edge function 302s `/` and /index.html)
  *   dist/fi.html, dist/fi/tapahtumat.html, dist/fi/palvelut/<slug>.html, …
  *   dist/fi/404.html, dist/en/404.html, dist/404.html   served with status 404 by the
  *                            rules in netlify.toml
@@ -135,8 +135,8 @@ for (const [language, renderPath] of Object.entries(server.NOT_FOUND_RENDER_PATH
   }
 }
 
-// Root shell: empty root and client-side redirect, plus metadata. Netlify normally
-// answers `/` with a 302 before this file is served (netlify.toml); the <noscript>
+// Root shell: empty root and client-side redirect, plus metadata. The root edge function
+// answers `/` and `/index.html` with a 302, so this file is normally never served; the <noscript>
 // fallback covers the case where the shell is served anyway and JavaScript is off.
 // Root shell only, never the shared template: on other pages it would redirect away.
 const ROOT_NOSCRIPT_HEAD = '<noscript><meta http-equiv="refresh" content="0; url=/fi"></noscript>';
