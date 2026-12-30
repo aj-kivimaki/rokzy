@@ -10,7 +10,9 @@ test.describe('events listing', () => {
     const upcoming = page.getByRole('tab', { name: 'Upcoming' });
     const past = page.getByRole('tab', { name: 'Past' });
     await expect(upcoming).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText(/^There are no upcoming events right now/)).toBeVisible();
+    await expect(
+      page.getByText(/^Something new, original and atmospheric is coming…/),
+    ).toBeVisible();
 
     // A marker on window would be lost on a full page reload.
     await page.evaluate(() => ((window as unknown as { marker: boolean }).marker = true));

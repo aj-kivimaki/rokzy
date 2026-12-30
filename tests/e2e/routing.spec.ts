@@ -402,7 +402,11 @@ test.describe('mobile navigation', () => {
   test('page content is not covered by the bottom bar', async ({ page }) => {
     await page.goto('/en/company');
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const content = (await page.locator('main [class*="notice"]').boundingBox())!;
+    // The slogan is the last element of the company page content.
+    const content = (await page
+      .locator('main')
+      .getByText('ROKZY EVENTS – Tapahtumia, jotka tuntuu.')
+      .boundingBox())!;
     const bar = (await page.getByTestId('mobile-bottom-bar').boundingBox())!;
     expect(content.y + content.height).toBeLessThanOrEqual(bar.y);
   });
