@@ -11,6 +11,8 @@ import styles from './MobileBottomBar.module.css';
  * Fixed bottom bar for viewports < 768px. The hamburger toggles a compact
  * dropdown that opens upwards above the bar (not a full-screen overlay).
  * Closes on Escape, outside click, link activation and route change.
+ * Keyboard: the button toggles with Enter/Space; while open, Tab moves from the
+ * button through the menu links in order. Focus is not trapped.
  */
 export function MobileBottomBar() {
   const { t } = useTranslation();
@@ -48,15 +50,6 @@ export function MobileBottomBar() {
 
   return (
     <footer ref={containerRef} className={styles.bar} data-testid="mobile-bottom-bar">
-      {isOpen && (
-        <div id={menuId} className={styles.menu}>
-          <MainNav layout="column" onNavigate={close} />
-          <div className={styles.menuLanguages}>
-            <LanguageSwitcher onSwitch={close} />
-          </div>
-        </div>
-      )}
-
       <HomeLogoLink />
       <div className={styles.end}>
         <SocialLinks />
@@ -72,6 +65,18 @@ export function MobileBottomBar() {
           <span className="visually-hidden">{isOpen ? t('menu.close') : t('menu.open')}</span>
         </button>
       </div>
+
+      {/* Rendered after the button so Tab moves from the button into the menu links
+          (disclosure pattern). It is absolutely positioned above the bar, so its DOM
+          position does not affect the layout. */}
+      {isOpen && (
+        <div id={menuId} className={styles.menu}>
+          <MainNav layout="column" onNavigate={close} />
+          <div className={styles.menuLanguages}>
+            <LanguageSwitcher onSwitch={close} />
+          </div>
+        </div>
+      )}
     </footer>
   );
 }
