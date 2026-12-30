@@ -1,7 +1,7 @@
 {
   "brand": {
     "name": "ROKZY EVENTS",
-    "slogan": "[PLACEHOLDER] English slogan pending from client",
+    "slogan": "ROKZY EVENTS – Tapahtumia, jotka tuntuu.",
     "logoAlt": "ROKZY EVENTS logo",
     "homeLink": "ROKZY EVENTS – home"
   },
@@ -39,7 +39,7 @@
     "tabsLabel": "Events by date",
     "upcoming": "Upcoming",
     "past": "Past",
-    "emptyUpcoming": "There are no upcoming events right now. New events will be published on this page.",
+    "emptyUpcoming": "Something new, original and atmospheric is coming… ROKZY EVENTS is currently preparing its first rock music event.",
     "emptyPast": "There are no past events yet.",
     "backToList": "All events",
     "date": "Date",
@@ -50,7 +50,14 @@
   },
   "services": {
     "empty": "No services have been published yet.",
+    "developmentNote": "ROKZY EVENTS is developing its range of services step by step. New event and production services will be introduced as the business grows.",
     "backToList": "All services"
+  },
+  "company": {
+    "founderName": "Reetta Karppinen",
+    "founderRole": "Founder of ROKZY EVENTS, event producer and the person behind making events happen.",
+    "about": "ROKZY EVENTS is an event company that develops its own event concepts and provides services related to events, experiences and event production.",
+    "idea": "ROKZY EVENTS is built around the idea of creating original and meaningful events – events that bring people together and evoke emotions."
   },
   "contact": {
     "requiredHint": "Fields marked with an asterisk (*) are required.",

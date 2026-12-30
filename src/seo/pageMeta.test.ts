@@ -72,7 +72,7 @@ describe('static pages', () => {
     expect(meta('/fi/tapahtumat/').canonical).toBe(`${SITE}/fi/tapahtumat`);
   });
 
-  it.each(['/fi/yritys', '/en/company', '/fi/tietosuoja', '/en/privacy', '/fi/yhteydenotto'])(
+  it.each(['/fi/tietosuoja', '/en/privacy', '/fi/yhteydenotto', '/en/contact'])(
     'marks the placeholder page %s noindex without canonical or hreflang',
     (path) => {
       const page = meta(path);
@@ -94,27 +94,40 @@ describe('static pages', () => {
     }
   });
 
-  it('omits hreflang when the other language version is not indexable', () => {
-    // English home is a placeholder until the English slogan is supplied.
-    expect(PAGE_METADATA.home.en.contentStatus).toBe('placeholder');
-    expect(meta('/fi').indexable).toBe(true);
-    expect(meta('/fi').alternates).toEqual([]);
+  it.each([
+    ['/en', `${SITE}/en`],
+    ['/fi/yritys', `${SITE}/fi/yritys`],
+    ['/en/company', `${SITE}/en/company`],
+  ])('makes the approved page %s indexable with a canonical URL', (path, canonical) => {
+    expect(meta(path)).toMatchObject({ indexable: true, canonical });
   });
 
-  it('adds x-default for the home pages once both languages are indexable', () => {
+  it('pairs the company pages with hreflang', () => {
+    expect(meta('/en/company').alternates).toEqual([
+      { hrefLang: 'fi', href: `${SITE}/fi/yritys` },
+      { hrefLang: 'en', href: `${SITE}/en/company` },
+    ]);
+  });
+
+  it('omits hreflang when the other language version is not indexable', () => {
     const original = PAGE_METADATA.home.en.contentStatus;
-    PAGE_METADATA.home.en.contentStatus = 'ready';
+    PAGE_METADATA.home.en.contentStatus = 'placeholder';
     try {
-      expect(meta('/en').alternates).toEqual([
-        { hrefLang: 'fi', href: `${SITE}/fi` },
-        { hrefLang: 'en', href: `${SITE}/en` },
-        { hrefLang: 'x-default', href: `${SITE}/` },
-      ]);
-      expect(getRootMeta(SITE).alternates).toHaveLength(3);
-      expect(meta('/en/events').alternates.map((a) => a.hrefLang)).toEqual(['fi', 'en']);
+      expect(meta('/fi').indexable).toBe(true);
+      expect(meta('/fi').alternates).toEqual([]);
     } finally {
       PAGE_METADATA.home.en.contentStatus = original;
     }
+  });
+
+  it('adds x-default for the home pages now that both languages are indexable', () => {
+    expect(meta('/en').alternates).toEqual([
+      { hrefLang: 'fi', href: `${SITE}/fi` },
+      { hrefLang: 'en', href: `${SITE}/en` },
+      { hrefLang: 'x-default', href: `${SITE}/` },
+    ]);
+    expect(getRootMeta(SITE).alternates).toHaveLength(3);
+    expect(meta('/en/events').alternates.map((a) => a.hrefLang)).toEqual(['fi', 'en']);
   });
 });
 
@@ -141,6 +154,43 @@ describe('detail pages', () => {
     const page = meta('/fi/tapahtumat/old-fi-only-fi');
     expect(page.indexable).toBe(true);
     expect(page.alternates).toEqual([]);
+  });
+
+  it('append the tagline to the name in the title, not in the description', () => {
+    data.services = [
+      {
+        id: 'tagged',
+        order: 1,
+        content: {
+          fi: { slug: 'merkitty', name: 'Nimi', tagline: 'Alaotsikko', summary: 'Kuvaus.' },
+          en: { slug: 'tagged', name: 'Name', tagline: 'Subtitle', summary: 'Summary.' },
+        },
+      },
+    ];
+    expect(meta('/en/services/tagged')).toMatchObject({
+      title: 'Name – Subtitle | ROKZY EVENTS',
+      description: 'Summary.',
+      indexable: true,
+    });
+    expect(meta('/en/services/tagged').og.title).toBe('Name – Subtitle | ROKZY EVENTS');
+    expect(meta('/fi/palvelut/merkitty').title).toBe('Nimi – Alaotsikko | ROKZY EVENTS');
+  });
+
+  it('are indexable without an image', () => {
+    data.services = [
+      {
+        id: 'no-image',
+        order: 1,
+        content: {
+          fi: { slug: 'ei-kuvaa', name: 'Ei kuvaa', summary: 'Kuvaus.' },
+          en: { slug: 'no-image', name: 'No image', summary: 'Summary.' },
+        },
+      },
+    ];
+    expect(meta('/en/services/no-image')).toMatchObject({
+      indexable: true,
+      canonical: `${SITE}/en/services/no-image`,
+    });
   });
 
   it('respect per-language contentStatus', () => {

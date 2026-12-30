@@ -82,6 +82,7 @@ type ResolvedPage =
       collection: CollectionKey;
       slug: string;
       name: string;
+      tagline?: string;
       summary: string;
       image?: ContentImage;
       indexable: boolean;
@@ -101,6 +102,7 @@ function resolvePage(pathname: string): ResolvedPage {
     collection: match.collection,
     slug: entry.text.slug,
     name: entry.text.name,
+    tagline: entry.text.tagline,
     summary: entry.text.summary,
     image: entry.item.image,
     indexable: (entry.text.contentStatus ?? 'ready') === 'ready',
@@ -189,7 +191,7 @@ export function getPageMeta(
     title = withSiteName(metadata.title);
     description = metadata.description;
   } else {
-    title = withSiteName(page.name);
+    title = withSiteName(page.tagline ? `${page.name} – ${page.tagline}` : page.name);
     description = page.summary;
     if (page.image) {
       image = { url: `${siteUrl}${page.image.src}`, alt: page.image.alt[language] };

@@ -28,11 +28,19 @@ export type ContentStatus = 'ready' | 'placeholder';
 
 /** Per-language text shared by every content type. */
 export interface LocalizedContent {
-  /** Default `ready`. Mark `placeholder` while any copy or asset is still pending. */
+  /**
+   * Default `ready`. Mark `placeholder` while copy is still pending. A pending image
+   * alone does not: it renders as a marked placeholder frame on an indexable page.
+   */
   contentStatus?: ContentStatus;
   /** URL slug: lowercase letters, digits and hyphens. May be identical in both languages. */
   slug: string;
   name: string;
+  /**
+   * Optional subtitle shown under the name on cards and the detail page, and appended
+   * to the name in the page title ("Name – Tagline | ROKZY EVENTS").
+   */
+  tagline?: string;
   /** Short description for cards and as the detail page lead when there is no description. */
   summary: string;
   /** Full description, one string per paragraph. */

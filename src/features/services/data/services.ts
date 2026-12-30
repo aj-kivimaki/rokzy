@@ -21,12 +21,12 @@ export interface ServiceItem extends ContentItem<ServiceContent> {
 /**
  * Service content, displayed in `order` (not alphabetically).
  *
- * Live & Lauteet: the summary and facts restate the concept from the approved
- * requirements specification (Finnish wording is ours, pending client review).
- * The full description and the image are pending from the client and are marked as
- * placeholders, and both languages carry `contentStatus: 'placeholder'` (noindex, not in
- * the sitemap). Switch to `ready` once the client approves the copy. Do not add prices, availability, durations or other details here
- * until the client supplies them.
+ * Live & Lauteet: name, tagline, summary and description are the client-approved copy
+ * (Finnish is the source; English is our translation of it). The facts restate that
+ * copy. The image is still pending from the client and renders as a marked placeholder
+ * frame; that alone does not keep the page out of search results.
+ * Do not add prices, availability, durations or other details here until the client
+ * supplies them.
  */
 export const services: readonly ServiceItem[] = [
   {
@@ -38,14 +38,14 @@ export const services: readonly ServiceItem[] = [
     },
     content: {
       fi: {
-        contentStatus: 'placeholder',
         slug: 'live-ja-lauteet',
         name: 'Live & Lauteet',
+        tagline: 'Yksityinen live-musiikkielämys, joka tuntuu',
         summary:
-          'Yksityinen livemusiikkielämys, jossa yhdistyvät sauna, luonnon rauha ja akustinen livemusiikki.',
+          'Live & Lauteet on ainutlaatuinen elämys, jossa yhdistyvät sauna, luonnonrauha ja akustinen live-musiikki.',
         description: [
-          'Live & Lauteet on yksityinen livemusiikkielämys, jossa yhdistyvät sauna, luonnon rauha ja akustinen livemusiikki. Se järjestetään yksityisellä mökkialueella Joutsassa.',
-          '[PAIKKAMERKKI] Palvelun tarkempi kuvaus odottaa asiakkaan hyväksymää tekstiä.',
+          'Live & Lauteet on ainutlaatuinen elämys, jossa yhdistyvät sauna, luonnonrauha ja akustinen live-musiikki. Palvelu toteutetaan yksityisellä mökkialueella Joutsassa. Kokonaisuus sopii esimerkiksi ystäväporukoille, työyhteisöille ja virkistyspäiviin.',
+          'Lisätietoja ja varaukset sähköpostitse.',
         ],
         facts: [
           { label: 'Paikka', value: 'Yksityinen mökkialue, Joutsa' },
@@ -53,20 +53,20 @@ export const services: readonly ServiceItem[] = [
         ],
       },
       en: {
-        contentStatus: 'placeholder',
         slug: 'live-and-lauteet',
         name: 'Live & Lauteet',
+        tagline: 'A private live music experience that moves you',
         summary:
-          'A private live-music experience combining sauna, the tranquillity of nature and acoustic live music.',
+          'Live & Lauteet is a unique experience combining a traditional Finnish sauna, the tranquillity of nature and acoustic live music.',
         description: [
-          'Live & Lauteet is a private live-music experience combining sauna, the tranquillity of nature and acoustic live music. It takes place at a private cabin area in Joutsa, Finland.',
-          '[PLACEHOLDER] A fuller description of the service is pending from the client.',
+          'Live & Lauteet is a unique experience combining a traditional Finnish sauna, the tranquillity of nature and acoustic live music. The service takes place at a private cottage venue in Joutsa, Finland. It is suitable for groups of friends, workplace teams and corporate recreation days.',
+          'For further information and bookings, please contact us by email.',
         ],
         facts: [
-          { label: 'Location', value: 'Private cabin area, Joutsa, Finland' },
+          { label: 'Location', value: 'Private cottage venue in Joutsa, Finland' },
           {
             label: 'Suitable for',
-            value: 'Groups of friends, work communities and staff recreation days',
+            value: 'Groups of friends, workplace teams and corporate recreation days',
           },
         ],
       },

@@ -7,6 +7,8 @@ import styles from './MediaCard.module.css';
 interface MediaCardProps {
   to: string;
   title: string;
+  /** Subtitle under the title, e.g. a service tagline. Not part of the link name. */
+  subtitle?: string;
   image: ContentImage | undefined;
   /** Small line above the summary, e.g. the event date. */
   meta?: ReactNode;
@@ -20,7 +22,15 @@ interface MediaCardProps {
  * accessible name is just the title) and a pseudo-element stretches it over the card.
  * The focus ring is drawn on that pseudo-element, around the whole card.
  */
-export function MediaCard({ to, title, image, meta, summary, headingLevel = 2 }: MediaCardProps) {
+export function MediaCard({
+  to,
+  title,
+  subtitle,
+  image,
+  meta,
+  summary,
+  headingLevel = 2,
+}: MediaCardProps) {
   const Heading = `h${headingLevel}` as const;
   return (
     <article className={styles.card}>
@@ -31,6 +41,7 @@ export function MediaCard({ to, title, image, meta, summary, headingLevel = 2 }:
             {title}
           </Link>
         </Heading>
+        {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         {meta && <p className={styles.meta}>{meta}</p>}
         {summary && <p className={styles.summary}>{summary}</p>}
       </div>

@@ -128,9 +128,9 @@ describe('events listing', () => {
 
   describe('empty states', () => {
     it.each([
-      ['/fi/tapahtumat', 'Tulevia tapahtumia ei ole juuri nyt.'],
+      ['/fi/tapahtumat', 'Jotain uutta, omaperäistä ja tunnelmallista on tulossa…'],
       ['/fi/tapahtumat?tab=past', 'Menneitä tapahtumia ei vielä ole.'],
-      ['/en/events', 'There are no upcoming events right now.'],
+      ['/en/events', 'Something new, original and atmospheric is coming…'],
       ['/en/events?tab=past', 'There are no past events yet.'],
     ])('%s', async (path, text) => {
       data.events = [];

@@ -7,6 +7,7 @@ import { useCurrentLanguage } from '../../../i18n/useCurrentLanguage';
 import { ServiceCard } from '../components/ServiceCard';
 import { services } from '../data/services';
 import { sortServices } from '../serviceOrder';
+import styles from './ServicesPage.module.css';
 
 export default function ServicesPage() {
   const { t } = useTranslation();
@@ -24,6 +25,7 @@ export default function ServicesPage() {
           renderItem={(entry) => <ServiceCard entry={entry} language={language} />}
         />
       )}
+      <p className={styles.note}>{t('services.developmentNote')}</p>
     </ContentPage>
   );
 }

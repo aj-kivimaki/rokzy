@@ -47,10 +47,38 @@ test.describe('prerendered HTML', () => {
     expect(html).toContain(`hreflang="fi" href="${origin}/fi/tapahtumat"`);
   });
 
-  test('placeholder pages are served but marked noindex, without canonical or hreflang', async ({
+  test('approved pages are indexable, with canonical and hreflang links', async ({ request }) => {
+    for (const [path, fi, en] of [
+      ['/en', '/fi', '/en'],
+      ['/fi/yritys', '/fi/yritys', '/en/company'],
+      ['/en/company', '/fi/yritys', '/en/company'],
+      [
+        '/fi/palvelut/live-ja-lauteet',
+        '/fi/palvelut/live-ja-lauteet',
+        '/en/services/live-and-lauteet',
+      ],
+      [
+        '/en/services/live-and-lauteet',
+        '/fi/palvelut/live-ja-lauteet',
+        '/en/services/live-and-lauteet',
+      ],
+    ]) {
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(200);
+      const html = await response.text();
+      expect(html, path).toContain(
+        `<link data-page-meta rel="canonical" href="${origin}${path}" />`,
+      );
+      expect(html, path).toContain(`hreflang="fi" href="${origin}${fi}"`);
+      expect(html, path).toContain(`hreflang="en" href="${origin}${en}"`);
+      expect(html, path).not.toContain('name="robots"');
+    }
+  });
+
+  test('pages awaiting approved copy are served but marked noindex, without canonical or hreflang', async ({
     request,
   }) => {
-    for (const path of ['/fi/yritys', '/en/privacy', '/en/services/live-and-lauteet', '/en']) {
+    for (const path of ['/fi/tietosuoja', '/en/privacy', '/fi/yhteydenotto', '/en/contact']) {
       const response = await request.get(path);
       expect(response.status(), path).toBe(200);
       const html = await response.text();
@@ -146,8 +174,13 @@ test.describe('sitemap and robots', () => {
       `${origin}/fi`,
       `${origin}/fi/tapahtumat`,
       `${origin}/fi/palvelut`,
+      `${origin}/fi/yritys`,
+      `${origin}/fi/palvelut/live-ja-lauteet`,
+      `${origin}/en`,
       `${origin}/en/events`,
       `${origin}/en/services`,
+      `${origin}/en/company`,
+      `${origin}/en/services/live-and-lauteet`,
     ]);
     expect(xml).toContain(
       `<xhtml:link rel="alternate" hreflang="en" href="${origin}/en/services" />`,
@@ -192,8 +225,20 @@ test.describe('hydration', () => {
     await page.getByTestId('desktop-footer').getByRole('link', { name: 'Company' }).click();
     await expect(page).toHaveURL('/en/company');
     await expect(page).toHaveTitle('Company | ROKZY EVENTS');
+    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      `${origin}/en/company`,
+    );
+    await expect(page.locator('link[rel="alternate"][hreflang="fi"]')).toHaveAttribute(
+      'href',
+      `${origin}/fi/yritys`,
+    );
+    await page.getByTestId('desktop-footer').getByRole('link', { name: 'Privacy' }).click();
+    await expect(page).toHaveTitle('Privacy | ROKZY EVENTS');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+    await expect(page.locator('link[rel="alternate"]')).toHaveCount(0);
     await page.getByTestId('desktop-footer').getByRole('link', { name: 'Services' }).click();
     await expect(page).toHaveTitle('Services | ROKZY EVENTS');
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(

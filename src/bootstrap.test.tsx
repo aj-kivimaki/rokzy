@@ -85,7 +85,11 @@ describe('prerender and hydration', () => {
     const page = await renderPage('/en/services/live-and-lauteet');
     expect(page.appHtml).toContain('Live &amp; Lauteet');
     expect(page.appHtml).toContain('Enquire and book');
-    expect(page.meta).toMatchObject({ language: 'en', indexable: false });
+    expect(page.meta).toMatchObject({
+      language: 'en',
+      indexable: true,
+      title: 'Live & Lauteet – A private live music experience that moves you | ROKZY EVENTS',
+    });
     expect(page.pageModules).toEqual(['src/features/services/pages/ServiceDetailPage.tsx']);
     expect(page.hydrationData.loaderData).toHaveProperty('language-en.today');
   });

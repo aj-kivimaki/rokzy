@@ -15,6 +15,7 @@ export function ServiceCard({ entry: { item, text }, language }: ServiceCardProp
     <MediaCard
       to={detailPathFor(language, 'services', text.slug)}
       title={text.name}
+      subtitle={text.tagline}
       image={item.image}
       summary={text.summary}
     />

@@ -39,8 +39,8 @@ export const PAGE_METADATA: Record<PageKey, Localized<StaticPageMetadata>> = {
         'ROKZY EVENTS on tapahtuma-alan yritys, joka kehittää omia tapahtumakonsepteja ja tuottaa tapahtumiin, elämyksiin ja tapahtumatuotantoon liittyviä palveluita.',
     },
     en: {
-      // Pending: the English slogan (shown on the page as a marked placeholder).
-      contentStatus: 'placeholder',
+      // The slogan is Finnish on both language versions, per the client.
+      contentStatus: 'ready',
       copyStatus: 'pending-approval',
       title: null,
       description:
@@ -76,15 +76,16 @@ export const PAGE_METADATA: Record<PageKey, Localized<StaticPageMetadata>> = {
     },
   },
   company: {
-    // Pending: company copy and founder portrait. The page is a placeholder.
+    // Client-approved copy. The founder portrait is still pending; that alone does not
+    // keep the page out of search results.
     fi: {
-      contentStatus: 'placeholder',
+      contentStatus: 'ready',
       copyStatus: 'pending-approval',
       title: 'Yritys',
       description: 'Tietoa ROKZY EVENTSistä ja sen perustajasta Reetta Karppisesta.',
     },
     en: {
-      contentStatus: 'placeholder',
+      contentStatus: 'ready',
       copyStatus: 'pending-approval',
       title: 'Company',
       description: 'About ROKZY EVENTS and its founder, Reetta Karppinen.',
