@@ -155,7 +155,7 @@ describe('contact form submission', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe('/');
+    expect(url).toBe('/fi');
     expect(init?.method).toBe('POST');
     expect(init?.headers).toEqual({ 'Content-Type': 'application/x-www-form-urlencoded' });
     expect(Object.fromEntries(new URLSearchParams(String(init?.body)))).toEqual({

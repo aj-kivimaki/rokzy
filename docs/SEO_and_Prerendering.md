@@ -182,7 +182,7 @@ always wins:
 | Item not translated into that language | 404                                                       |
 | Anything else (`/nope`, missing asset) | 404, `404.html` (Finnish markup; the browser re-renders in the detected language) |
 | `/`                                    | 200, root shell, client-side redirect as before           |
-| `POST /` (Netlify Forms)               | Handled by Netlify Forms; the blueprint is in every page  |
+| `POST /fi` (Netlify Forms)             | Handled by Netlify Forms; the blueprint is in every page  |
 
 Locally, `scripts/serve-dist.mjs` mirrors this behaviour (including gzip), and
 `npm run test:e2e` asserts the status codes. `netlify/netlifyToml.test.ts` checks the

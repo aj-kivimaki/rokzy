@@ -222,7 +222,9 @@ them. `prefers-reduced-motion` disables the page fade and menu animation.
 - Form: `src/features/contact/components/ContactForm.tsx`. Validation:
   `src/features/contact/contactSchema.ts`, a Zod schema shared with the server.
   Error messages are localised from error codes.
-- Submission: URL-encoded POST to `/` (Netlify Forms). `index.html` contains the
+- Submission: URL-encoded POST to `/fi` (Netlify Forms; `CONTACT_FORM_ENDPOINT` in
+  `submitContactForm.ts`). Not `/`, so future redirects on the root URL cannot
+  intercept it. `index.html` (the template of every page) contains the
   hidden static blueprint Netlify needs to detect the client-rendered form. Its
   field names are checked by tests. The honeypot field is `bot-field`.
 - Email: the `submission-created` Netlify event function sends the company

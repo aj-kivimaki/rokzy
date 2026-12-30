@@ -8,11 +8,14 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 
 type Outcome = { status: number } | 'abort';
 
-/** Intercepts form POSTs to `/` and records them. GETs pass through to the preview server. */
+/** The contact form's POST target (CONTACT_FORM_ENDPOINT), deliberately not `/`. */
+const ENDPOINT = '/fi';
+
+/** Intercepts form POSTs to the endpoint and records them. GETs pass through to the preview server. */
 async function interceptSubmissions(page: Page, outcomes: Outcome[]) {
   const posts: Request[] = [];
   await page.route(
-    (url) => url.pathname === '/',
+    (url) => url.pathname === ENDPOINT,
     async (route) => {
       if (route.request().method() !== 'POST') return route.fallback();
       posts.push(route.request());
@@ -35,14 +38,27 @@ async function fillForm(page: Page, labels: Record<'name' | 'email' | 'message',
 const EN = { name: 'Name', email: 'Email', message: 'Message' };
 const FI = { name: 'Nimi', email: 'Sähköposti', message: 'Viesti' };
 
-test('the production build contains the Netlify Forms blueprint', async ({ request }) => {
-  const html = await (await request.get('/')).text();
-  expect(html).toMatch(
-    /<form name="contact" data-netlify="true" netlify-honeypot="bot-field" hidden>/,
-  );
-  for (const field of ['name', 'email', 'phone', 'subject', 'message', 'language', 'bot-field']) {
-    expect(html).toContain(`name="${field}"`);
-  }
+for (const path of ['/', ENDPOINT]) {
+  test(`the production build serves the Netlify Forms blueprint at ${path}`, async ({
+    request,
+  }) => {
+    const html = await (await request.get(path)).text();
+    expect(html).toMatch(
+      /<form name="contact" data-netlify="true" netlify-honeypot="bot-field" hidden>/,
+    );
+    for (const field of ['name', 'email', 'phone', 'subject', 'message', 'language', 'bot-field']) {
+      expect(html).toContain(`name="${field}"`);
+    }
+  });
+}
+
+test('the form endpoint is a real page that is not redirected', async ({ request }) => {
+  const response = await request.get(ENDPOINT, { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  expect(response.headers().location).toBeUndefined();
+  // The preview server accepts form POSTs on the endpoint only.
+  expect((await request.post(ENDPOINT, { form: { 'form-name': 'contact' } })).status()).toBe(200);
+  expect((await request.post('/', { form: { 'form-name': 'contact' } })).status()).toBe(405);
 });
 
 test.describe('contact form', () => {

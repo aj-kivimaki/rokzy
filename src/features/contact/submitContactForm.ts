@@ -4,6 +4,17 @@ import { CONTACT_FORM_NAME, HONEYPOT_FIELD, type ContactFormData } from './conta
 const SUBMIT_TIMEOUT_MS = 15_000;
 
 /**
+ * Path the submission is POSTed to. Netlify Forms accepts AJAX submissions of
+ * client-rendered forms on any path of the site; `form-name` in the body selects the
+ * form. `/fi` is a real prerendered page (`dist/fi.html`, 200, never redirected) that
+ * carries the blueprint like every page. It is deliberately not `/`: the root URL is
+ * meant to get forced language redirects, and a redirected POST is followed by `fetch`
+ * as a GET that returns 200, which would look like a successful submission.
+ * `scripts/serve-dist.mjs` accepts POSTs on this path only.
+ */
+export const CONTACT_FORM_ENDPOINT = '/fi';
+
+/**
  * Posts the contact form to Netlify Forms as `application/x-www-form-urlencoded`
  * (Netlify Forms does not accept JSON). Resolves once Netlify has accepted the
  * submission; rejects on network errors, timeouts and non-2xx responses.
@@ -23,8 +34,7 @@ export async function submitContactForm(data: ContactFormData, language: Languag
     [HONEYPOT_FIELD]: '',
   });
 
-  // `/` is served by the static index.html, which holds the form blueprint.
-  const response = await fetch('/', {
+  const response = await fetch(CONTACT_FORM_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),

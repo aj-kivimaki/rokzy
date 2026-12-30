@@ -6,7 +6,9 @@
  * - Netlify Pretty URLs: `/x/` → 301 `/x` and `/x.html` → 301 `/x` when `x.html` exists.
  * - No match → the 404 rules from netlify.toml, with status 404:
  *   `/fi/*` → fi/404.html, `/en/*` → en/404.html, anything else → 404.html.
- * - `POST /` is accepted (Netlify Forms). E2E tests intercept it anyway.
+ * - `POST /fi` is accepted: the contact form's endpoint (CONTACT_FORM_ENDPOINT in
+ *   src/features/contact/submitContactForm.ts). E2E tests intercept it anyway. Other
+ *   POSTs get 405, so a stray submission to another path fails visibly.
  * - Text responses are gzipped, as on Netlify, so local Lighthouse runs are realistic.
  *
  * Usage: node scripts/serve-dist.mjs [--port 4173]. Test/preview only; not deployed.
@@ -78,7 +80,7 @@ createServer(async (req, res) => {
       pathname = url.pathname;
     }
 
-    if (req.method === 'POST' && pathname === '/') {
+    if (req.method === 'POST' && pathname === '/fi') {
       req.resume();
       res.writeHead(200).end();
       return;
