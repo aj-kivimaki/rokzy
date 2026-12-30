@@ -1,45 +1,107 @@
 # Privacy notice and contact form: review record
 
-> **Status: internal review document.** The privacy notice is published at
-> `/fi/tietosuoja` and `/en/privacy` (copy: `src/features/privacy/data/privacyNotice.ts`),
-> and the short note under the contact form is final (`contact.privacyNote` in the
-> locale files). The notice describes only what is verified below. Items under
-> [Still requiring company confirmation](#still-requiring-company-confirmation) are
-> left out of it or described as pending. The privacy pages stay `noindex` until those
-> items are settled; then update the notice and its `updated` date, and set
-> `contentStatus: 'ready'` for `privacy` in `src/seo/pageMetadata.ts`. A privacy
-> professional may review the notice if the company wants.
+> **Status: internal review document. Not shown to visitors.** The privacy notice is
+> published at `/fi/tietosuoja` and `/en/privacy` (copy:
+> `src/features/privacy/data/privacyNotice.ts`). The short note under the contact form
+> (`contact.privacyNote` in the locale files) is unchanged. The notice is the initial
+> production version, to be reviewed with the company's founder before the public
+> launch on 4 January 2027.
+>
+> The notice states confirmed company information (A) and verified implementation
+> behaviour (B) as facts. Provider details based only on published documentation (C)
+> are worded with a qualifier ("according to…", "may"). Open questions (D) are kept
+> **here only**; they are not shown on the page and do not block publication. The
+> privacy pages stay `noindex` (`contentStatus: 'placeholder'` for `privacy` in
+> `src/seo/pageMetadata.ts`) until the company approves the notice after the review.
 
-This document separates three kinds of statements:
+## A. Confirmed company information and operational practices
 
-- **Verified implementation facts**: checked in this repository's code and tests.
-- **Proposals**: suggestions that the company has **not** approved.
-- **Unverified provider settings**: depend on Netlify or Brevo accounts, contracts or
-  documentation that have not been checked.
+Confirmed by the company (December 2026).
 
-## Confirmed company details
+**Controller**
 
-- Legal name: **ROKZY EVENTS OY**, company form **osakeyhtiö** (limited company).
-- Website: **https://www.rokzyevents.com**.
-- Privacy enquiries and requests: through the website contact form. The notice calls
-  the form the easiest way to reach the company and says explicitly that it is not the
-  only way to make a request. No email address is published in the notice:
-  an internal address exists, but it has not been published as the company's contact
-  address.
+- **ROKZY EVENTS OY**, osakeyhtiö (limited company). Business ID **3659458-4**.
+  Domicile **Joutsa**. Website **www.rokzyevents.com**.
+- Privacy questions and requests: the **website contact form** is the preferred
+  channel; **rokzyevents@gmail.com** is offered as an alternative. The notice does not
+  say the form is the only channel.
+- A company postal address exists, but the company does **not** want it used for privacy
+  correspondence. It is deliberately **not** in the notice.
 
-## Verified implementation facts
+**Legal bases (intended by the company)**
+
+- Legitimate interests (GDPR art. 6(1)(f)): general enquiries, customer
+  communication, business-related enquiries, preventing spam and abuse of the form.
+- Pre-contractual steps and contract (art. 6(1)(b)): service and booking enquiries,
+  checking availability, arranging and providing services, managing the customer
+  relationship and fulfilling the contract.
+- Not based on consent. The confirmation email is part of handling the enquiry, not
+  marketing. No formal legitimate-interest assessment has been completed yet (see D).
+
+**Retention practice (intended by the company; manual, not automated)**
+
+- Ordinary enquiries: kept as long as relevant to handling the enquiry or legitimate
+  business needs.
+- Stored emails are reviewed periodically, with an **annual review** as the intended
+  routine. Data no longer needed is deleted or anonymised.
+- Booking and customer relationship information may be kept longer for a justified
+  contractual, legal or business reason.
+- Deletion requests are handled under the GDPR; they do not override legal retention
+  obligations.
+- No fixed retention period (no "12 months") and no indefinite retention are promised.
+
+**Email**
+
+- `rokzyevents@gmail.com` is an ordinary **free Gmail account**, **not** Google
+  Workspace. It receives and handles enquiries and the notification emails.
+
+**Brevo** is used **only** for the two contact-form emails (company notification,
+visitor confirmation). Not for marketing, newsletters or contact lists.
+
+**Analytics:** Netlify Web Analytics is **not enabled**. No marketing pixels or
+third-party analytics scripts.
+
+**Netlify Functions region:** **CMH (Ohio, US East)**, a Netlify site setting (not
+visible in this repository). The company has decided to **keep CMH**; do not propose
+changing it. **Akismet** stays enabled (company decision).
+
+**Live & Lauteet: sales and information sharing**
+
+- ROKZY EVENTS OY sells the Live & Lauteet service and handles the customer contract
+  and invoicing.
+- The service is provided by another individual, who owns the cottage, is the live
+  performer, is not an owner of ROKZY EVENTS OY, and has a business/invoicing
+  relationship with the company.
+- Staged sharing:
+  1. The customer sends an enquiry to ROKZY EVENTS OY through the contact form.
+  2. The company first shares **only the requested date/time and relevant additional
+     details** with the service provider.
+  3. The service provider checks cottage and performance availability.
+  4. If the service can be provided, further **necessary** customer contact details
+     may be shared for the arrangements.
+  5. The customer receives the service provider's personal phone number and the email
+     address they use for business and performances.
+  6. The customer may contact the service provider directly or continue with
+     ROKZY EVENTS OY.
+  7. ROKZY EVENTS OY remains responsible for selling and invoicing.
+- The original contact-form message is **not** forwarded in full.
+- The service provider's contact details are **not** published in the notice.
+- The service provider's GDPR role is **not determined**. The notice describes the
+  practice only and does not call the person a processor or a controller (see D).
+
+## B. Technical facts verified in the implementation
 
 | Data | Where | How long |
 | --- | --- | --- |
-| Name, email, phone (optional), subject, message, page language | **Netlify Forms**: stored as a form submission | Not deleted by our code. Stays until deleted in Netlify (UI or API). |
-| Spam filtering | Netlify Forms. Netlify's docs (spam filters page, read December 2026) state that "all form submissions are filtered for spam using Akismet". Flagged submissions are kept in a separate spam list. Honeypot rejections are dropped. **Not verified:** what data Netlify sends to Akismet and where Akismet processes it (the docs do not say). The notice states both parts separately. | Spam-list entries stay until deleted. |
-| Submission metadata (IP address, user agent, referrer) | Netlify's Forms docs **do not state** which metadata is stored. Our code does not read any. | Unverified. The notice only says Netlify "may process other technical data related to the submission". |
-| Same fields, rendered into two emails | **Brevo**, transactional email | See Brevo below (unverified). |
-| Validated copy of the submission | **Netlify Blobs**, store `contact-email-delivery`, region `eu-central-1` | Deleted once both emails are accepted or given up on (normally seconds). Expired after 72 hours by the hourly retry, plus up to one retry interval. Exceptions: an active claim or an unreadable copy is looked at again in the next run. |
-| Delivery status (submission id, state, attempts, timestamps, Brevo message id, error code) | Netlify Blobs | No name, address, phone or message. Deleted by the daily `cleanup-contact-data` function once more than 30 days old and no pending copy exists. |
-| Function logs | Netlify | Submission ids, error codes and Brevo message ids only. Never names, addresses or message text (`netlify/lib/contact/log.ts`). |
-| Emails in the company mailbox | The company's email provider | Company practice (not decided). |
-| Language preference | Visitor's browser | `nf_lang` cookie (`fi`/`en`, `Max-Age` one year, `SameSite=Lax`, `Secure` on HTTPS), renewed on each switch, and `localStorage` key `rokzy.language` (no expiry). Written only when the visitor uses the language switcher. If only the `localStorage` value exists, it is copied into the cookie on the next visit. |
+| Name, email, phone (optional), subject, message, page language | **Netlify Forms**: stored as a form submission | **Not deleted by our code.** Stays until deleted in Netlify (UI or API). |
+| Spam filtering | Netlify Forms (Akismet, see C). Flagged submissions go to a separate spam list. Honeypot rejections are dropped. | Spam-list entries stay until deleted. |
+| Submission metadata (IP address, user agent, referrer) | Not stated in Netlify's Forms docs. Our code does not read any. | Unverified. The notice says Netlify "may process other technical data". |
+| Same fields, rendered into two emails | **Brevo**, transactional email | Brevo's own practices (see C, D). |
+| Validated copy of the submission | **Netlify Blobs**, store `contact-email-delivery`, region **`eu-central-1` (Frankfurt)** (`netlify/lib/contact/deliveryStore.ts`) | Deleted after successful processing (both emails accepted or given up on, normally seconds). Expired after 72 hours (`PENDING_MAX_AGE_MS`) by the hourly retry, plus up to one retry interval. |
+| Delivery status (submission id, state, attempts, timestamps, Brevo message id, error code) | Netlify Blobs | No name, address, phone or message. Deleted by the daily `cleanup-contact-data` function once **more than 30 days** old and no pending copy exists. |
+| Function logs | Netlify | Submission ids, error codes and Brevo message ids only (`netlify/lib/contact/log.ts`). |
+| Emails in the company mailbox | Gmail | Company practice in A (manual annual review). |
+| Language preference | Visitor's browser | `nf_lang` cookie (`fi`/`en`, one year, `SameSite=Lax`, `Secure` on HTTPS), renewed on each switch, and `localStorage` key `rokzy.language` (no expiry). Written only when the visitor uses the language switcher. |
 
 Email contents (`netlify/lib/contact/templates/emails.ts`):
 
@@ -50,66 +112,55 @@ Email contents (`netlify/lib/contact/templates/emails.ts`):
   greeting with the name, confirmation text, subject, a copy of the message. No phone.
   Reply-To is `EMAIL_REPLY_TO_ADDRESS`.
 
-Other facts used in the notice:
+Other verified facts: no analytics code, third-party scripts, fonts, embeds, pixels or
+social widgets in the site; server-side validation (shared Zod schema), Netlify spam
+filter and honeypot; Brevo API key only in Netlify environment variables; no personal
+data in application logs; HTTPS.
 
-- No analytics code, third-party scripts, fonts, embeds, pixels or social widgets are
-  loaded by the site. Social links are currently empty.
-- Server-side validation (shared Zod schema), Netlify spam filter and honeypot, API key
-  only in Netlify environment variables, no personal data in application logs.
-- The site is served over HTTPS (`https://www.rokzyevents.com`; `PUBLIC_SITE_URL` must
-  be `https`).
-- Netlify is a US company. Netlify Blobs data for this site is stored in
-  `eu-central-1` (set in `deliveryStore.ts`).
+## C. Provider information from published documentation (not confirmed for the company's accounts)
 
-## Legal basis (proposal, used cautiously in the notice)
-
-**Not formally approved by the company.** The notice uses this proposal, because it
-matches the actual purposes and no consent is collected:
-
-- Responding to enquiries, customer communication, spam prevention and operating the
-  form: legitimate interest (GDPR art. 6(1)(f)).
-- Enquiries about bookings and services: steps taken at the data subject's request
-  before entering into a contract, or performance of a contract (art. 6(1)(b)).
-- The confirmation email is part of handling the request; it is not marketing.
-
-The notice says explicitly that the processing is not based on consent. The company
-must confirm these bases (see below).
-
-## Proposals not approved
-
-- Retention: delete enquiries 12 months after the matter is closed, unless a contract
-  requires longer retention. **Proposal only. Not used in the notice.**
-- A regular routine to export and delete Netlify Forms submissions (Netlify's own
-  docs recommend this for personal data).
-
-## Still requiring company confirmation
-
-| Item | Status | Where it affects the notice |
+| Provider | What the documentation says | How the notice words it |
 | --- | --- | --- |
-| Business ID (Y-tunnus) | Missing | Controller section: add when supplied. |
-| Postal address | Missing | Controller section: add when supplied. |
-| Published contact email for privacy requests (optional) | Not published | Controller and rights sections. |
-| Legal basis confirmation | Proposal above, not approved | Legal basis section. |
-| Retention period for Netlify Forms submissions | Not decided; nothing deletes them automatically | Retention section says "not decided yet". |
-| Retention period for the company mailbox | Not decided | Retention section says "not decided yet". |
-| Company email provider and its processing location | Unknown | Recipients and transfers sections. |
-| Brevo: contracting entity, DPA, data locations, sub-processors, log/content retention | Not verified (Brevo's legal pages could not be read automatically) | Retention and transfers sections say "still being checked". |
-| Akismet (used by Netlify for spam filtering): data sent, processing location, transfer safeguards | Not verified (Netlify's docs only state that Akismet is used) | Data section says this is not verified yet; transfers section lists it as still being confirmed. |
-| Netlify: DPA accepted, transfer mechanism (EU–US Data Privacy Framework and/or SCCs), Forms storage location, function region, metadata and log retention | Not verified | Transfers section says "still being confirmed". |
-| Whether Netlify Web Analytics is enabled | Unknown (required by the spec, not visible in code) | If enabled, add a short analytics paragraph. Netlify Web Analytics is not mentioned now. |
-| Whether enquiries are shared with the venue (e.g. Live & Lauteet) or other parties (accountant, partners) | Unknown | Recipients section: add any such recipients. |
-| Who has access to the Netlify, Brevo and mailbox accounts (e.g. the developer) | Unknown | Recipients section, if needed. |
-| Production email checklist run (`netlify/functions/README.md`) | No record in the repo | Confirms that the retry and clean-up functions run in production. |
+| Netlify | US company. Forms storage location **not verified**. | Functions in the US (Ohio) and Blobs in Frankfurt stated as facts. Forms: "may also be stored and processed outside the EU/EEA". |
+| Akismet | Netlify's spam filters page (read December 2026): "all form submissions are filtered for spam using Akismet". The data sent and processing locations are **not** stated and not independently verified. | "According to Netlify's own documentation…"; data "may be sent"; "may be processed outside the EU/EEA". |
+| Brevo | Published documentation describes EU-based hosting infrastructure. | "According to Brevo's published documentation…". Retention: "according to its own practices". |
+| Google (Gmail) | Processing locations and the terms that apply to a free Gmail account used for business are not verified. | "Google may also process Gmail data outside the EU/EEA." |
 
-When these are settled, update `privacyNotice.ts` (both languages and `updated`), this
-document, and the README open items.
+Transfer safeguards are not named in the notice. It says visitors can ask for more
+information about transfers and their safeguards; the company must be able to answer
+such a request (see D).
+
+## D. Items requiring company confirmation before the notice is final
+
+These do **not** block publishing the current version. They are for the review with
+the company.
+
+| # | Item | Notes / effect on the notice |
+| --- | --- | --- |
+| 1 | **Legitimate-interest assessment** | Bases are agreed (A), but no formal balancing assessment exists. Document it; the notice wording can stay. |
+| 2 | **Live & Lauteet service provider: GDPR role and documentation** | Processor, separate controller or joint controller is undecided. If a processor: a data processing agreement (art. 28) is needed. Otherwise: agree responsibilities in writing and, if needed, describe the role in the notice. Also covers data the customer gives to the provider directly. |
+| 3 | **Legal basis and scope for sharing booking data with the service provider** | The notice ties the sharing to the booking purposes (art. 6(1)(b)) without naming a separate basis. Confirm the basis, which data are shared at each stage, and that the description is accurate. |
+| 4 | **Netlify DPA / account agreement** | Accepted DPA, transfer mechanism (e.g. EU–US Data Privacy Framework, SCCs), Forms storage location, metadata and log retention. |
+| 5 | **Brevo DPA / account agreement** | Contracting entity, DPA, data locations, sub-processors, log/content retention. |
+| 6 | **Google / Gmail terms and processing details** | Which terms apply to a free consumer Gmail account used for business; processing locations; whether Google acts as processor or controller here. Consider whether a business mail service is preferred. |
+| 7 | **Akismet** | Data transmitted by Netlify's integration; processing locations; transfer safeguards; whether Akismet acts for Netlify or the company. |
+| 8 | **Remaining international transfer safeguards** | For every provider processing outside the EU/EEA (Netlify Functions in CMH is confirmed). Needed to answer the "more information about transfers" request the notice offers. |
+| 9 | **Retention practices actually followed** | Confirm the annual email review, who does it, and whether it also covers Netlify Forms submissions (including the spam list) and Brevo logs. Nothing deletes Netlify Forms submissions automatically. |
+| 10 | **Customer, booking and invoicing data** | The notice mentions data needed for arranging the service, the customer relationship and invoicing in general terms. Confirm the categories and whether accounting-law retention (legal obligation, art. 6(1)(c)) should be stated. |
+| 11 | **Account access** | Who can access the Netlify, Brevo and Gmail accounts (e.g. the developer). Add to the recipients section if needed. |
+| 12 | **Production email checklist** (`netlify/functions/README.md`) | No record in the repo. Confirms that the retry and clean-up functions run in production. |
+
+After the review: update `privacyNotice.ts` (both languages and `updated`), this
+document and the README open items, then set `contentStatus: 'ready'` for `privacy` if
+the company wants the pages indexed.
 
 ## Data-subject rights (implementation notes)
 
 Erasure has to cover Netlify Forms (manual deletion in the UI or API, including the
-spam list), the company mailbox and, where possible, Brevo logs. Blobs data is removed
-automatically as described above. The notice says identity may be verified where
-necessary.
+spam list), the Gmail mailbox, any data shared with the Live & Lauteet service
+provider and, where possible, Brevo logs. Blobs data is removed automatically as
+described in B. Legal retention obligations may prevent deletion of some booking or
+invoicing data. The notice says identity may be verified where necessary.
 
 ## Abuse consideration
 

@@ -131,11 +131,11 @@ Current status:
 | Live & Lauteet | ready       | ready       | Image                                                                   |
 | Company        | ready       | ready       | Founder portrait                                                        |
 | Contact        | ready       | ready       | Final subject list (client to confirm)                                  |
-| Privacy        | placeholder | placeholder | Notice published; noindex until company details are confirmed (below) |
+| Privacy        | placeholder | placeholder | Notice published; noindex until the company approves it (below)        |
 
 The privacy notice is real, published copy. It keeps `contentStatus: 'placeholder'`
 only to stay `noindex` and out of the sitemap until the items in
-[`Privacy_Contact_Form_Review.md`](Privacy_Contact_Form_Review.md#still-requiring-company-confirmation)
+[`Privacy_Contact_Form_Review.md`](Privacy_Contact_Form_Review.md#d-items-requiring-company-confirmation-before-the-notice-is-final)
 are confirmed. It contains no placeholder text.
 
 Missing images alone do not make a page a placeholder; they show a marked placeholder

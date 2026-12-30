@@ -108,9 +108,8 @@ export const PAGE_METADATA: Record<PageKey, Localized<StaticPageMetadata>> = {
     },
   },
   privacy: {
-    // The privacy notice is published, but stays noindex until the company has confirmed
-    // the missing details (business ID, address, legal bases, retention): see
-    // docs/Privacy_Contact_Form_Review.md, "Still requiring company confirmation".
+    // The privacy notice is published, but stays noindex until the company approves it
+    // after review: see docs/Privacy_Contact_Form_Review.md, section D.
     fi: {
       contentStatus: 'placeholder',
       copyStatus: 'pending-approval',

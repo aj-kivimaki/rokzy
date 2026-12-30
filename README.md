@@ -17,8 +17,8 @@ Requirements and plan: [`docs/`](docs/).
 > is integrated, with temporary favicons made from it (see
 > [`docs/Brand_Assets.md`](docs/Brand_Assets.md)). Client-approved copy is published;
 > some images are still pending. The Finnish and English privacy notices are published
-> but stay `noindex` until the company confirms the missing details (see
-> [`docs/Privacy_Contact_Form_Review.md`](docs/Privacy_Contact_Form_Review.md#still-requiring-company-confirmation)).
+> but stay `noindex` until the company approves them after review (see
+> [`docs/Privacy_Contact_Form_Review.md`](docs/Privacy_Contact_Form_Review.md#d-items-requiring-company-confirmation-before-the-notice-is-final)).
 > Email sending is implemented and tested with mocks only. It is
 > **not active** until the Brevo account, sending domain and Netlify environment
 > variables are set up (see [`netlify/functions/README.md`](netlify/functions/README.md)).
@@ -265,27 +265,27 @@ exposed to client code. Nothing is needed for local development or tests.
 
 ## Open decisions
 
-| Decision                             | Current behaviour / proposal                                                                                                                                                                                                                        |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Meta descriptions**                | Drafted from the requirements specification and marked `pending-approval` in `src/seo/pageMetadata.ts`. Client to review.                                                                                                                           |
-| **Production domain / www**          | Canonicals use Netlify's `URL` (or `SITE_URL`). Decide the domain and www vs apex, set it as Netlify's primary domain, and redeploy.                                                                                                                |
-| **Favicon / vector logo**            | Temporary favicons use the whole emblem, which is not legible at 16–32 px. Ask the client for an official favicon or monogram and an SVG, AI or EPS logo source.                                                                                    |
-| **Browser language detection**       | Only the _primary_ browser language is used, per spec. A visitor with `["sv", "en"]` gets Finnish. Alternative: the first supported language in the list.                                                                                           |
-| **Email retention / privacy notice** | Delivery records are deleted after 30 days (implemented). Retention for Netlify Forms submissions and the company mailbox is not decided; Brevo retention is not verified. The published notice says so. See `docs/Privacy_Contact_Form_Review.md`. |
-| **Email logo / English slogan**      | Text wordmark until `EMAIL_LOGO_URL` points to the hosted emblem (needs the production domain). Finnish slogan in both languages until the English one arrives.                                                                                     |
-| **Company notification language**    | The notification is in Finnish, whatever language the visitor used.                                                                                                                                                                                 |
-| **Privacy link in main nav**         | Decided: not in the footer or mobile menu navigation. The privacy notice is linked from the note under the contact form; `/fi/tietosuoja` and `/en/privacy` are unchanged.                                                                          |
-| **Cookie banner**                    | Needs assessment against the final setup (Netlify Analytics if enabled, the `nf_lang` language cookie and `localStorage` preference, both described in the privacy notice). Not assumed unnecessary.                                                |
-| **React Router major version**       | On 7.x: RR 8 requires Node ≥ 22.22 and local Node is 22.20. Upgrading is a small change once Node is updated.                                                                                                                                       |
-| **Query on language switch**         | Only the contact page's valid `?subject=` is kept. `?tab=past` on events is dropped, as before. Values typed into the contact form are lost on a language switch.                                                                                   |
-| **Multi-day events**                 | Events have a single date. If multi-day events are needed, add an optional `endDate` and classify on it.                                                                                                                                            |
-| **UI microcopy**                     | Nav labels, 404 text, menu labels etc. are provisional and need client review.                                                                                                                                                                      |
+| Decision                             | Current behaviour / proposal                                                                                                                                                                                                                                                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Meta descriptions**                | Drafted from the requirements specification and marked `pending-approval` in `src/seo/pageMetadata.ts`. Client to review.                                                                                                                                                              |
+| **Production domain / www**          | Canonicals use Netlify's `URL` (or `SITE_URL`). Decide the domain and www vs apex, set it as Netlify's primary domain, and redeploy.                                                                                                                                                   |
+| **Favicon / vector logo**            | Temporary favicons use the whole emblem, which is not legible at 16–32 px. Ask the client for an official favicon or monogram and an SVG, AI or EPS logo source.                                                                                                                       |
+| **Browser language detection**       | Only the _primary_ browser language is used, per spec. A visitor with `["sv", "en"]` gets Finnish. Alternative: the first supported language in the list.                                                                                                                              |
+| **Email retention / privacy notice** | Delivery records are deleted after 30 days (implemented). Netlify Forms submissions are not deleted by our code. The company's practice is a manual, annual review of stored emails, with no fixed period. Brevo retention is not verified. See `docs/Privacy_Contact_Form_Review.md`. |
+| **Email logo / English slogan**      | Text wordmark until `EMAIL_LOGO_URL` points to the hosted emblem (needs the production domain). Finnish slogan in both languages until the English one arrives.                                                                                                                        |
+| **Company notification language**    | The notification is in Finnish, whatever language the visitor used.                                                                                                                                                                                                                    |
+| **Privacy link in main nav**         | Decided: not in the footer or mobile menu navigation. The privacy notice is linked from the note under the contact form; `/fi/tietosuoja` and `/en/privacy` are unchanged.                                                                                                             |
+| **Cookie banner**                    | Needs assessment against the final setup (Netlify Web Analytics is not enabled; the `nf_lang` language cookie and `localStorage` preference are described in the privacy notice). Not assumed unnecessary.                                                                             |
+| **React Router major version**       | On 7.x: RR 8 requires Node ≥ 22.22 and local Node is 22.20. Upgrading is a small change once Node is updated.                                                                                                                                                                          |
+| **Query on language switch**         | Only the contact page's valid `?subject=` is kept. `?tab=past` on events is dropped, as before. Values typed into the contact form are lost on a language switch.                                                                                                                      |
+| **Multi-day events**                 | Events have a single date. If multi-day events are needed, add an optional `endDate` and classify on it.                                                                                                                                                                               |
+| **UI microcopy**                     | Nav labels, 404 text, menu labels etc. are provisional and need client review.                                                                                                                                                                                                         |
 
 ## Open items from the client
 
 Final domain and DNS · company notification email · Brevo account, sending-domain DNS
-and sender verification · business ID, postal address and the other privacy items in
-[`docs/Privacy_Contact_Form_Review.md`](docs/Privacy_Contact_Form_Review.md#still-requiring-company-confirmation)
+and sender verification · the privacy items in
+[`docs/Privacy_Contact_Form_Review.md`](docs/Privacy_Contact_Form_Review.md#d-items-requiring-company-confirmation-before-the-notice-is-final)
 · social media URLs · official favicon and vector logo · images · founder
 portrait · Finnish and English copy · Live & Lauteet image · final
 contact-form subjects · first event name, image, date and teaser · approval of the published privacy notice.
@@ -295,7 +295,7 @@ contact-form subjects · first event name, image, date and teaser · approval of
 1. ~~Shared UI: event/service cards, listing/detail templates, events tabs with date
    classification.~~ Done in stage 2, together with services and Live & Lauteet.
 2. Pages: home, first event teaser (data only), company, ~~privacy notice~~ (published;
-   company details pending).
+   company review pending).
 3. ~~Contact form (Zod, Netlify Forms, honeypot) and the email functions.~~ Done in
    stage 3. Pending: external Brevo/Netlify setup and a production email test.
 4. Quality: ~~SEO and prerendering, real 404s, sitemap, daily rebuild~~ (stage 4 P1).

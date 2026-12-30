@@ -31,6 +31,15 @@ export default function PrivacyPage() {
             </Link>
           </p>
         );
+      case 'email':
+        return (
+          <p key={index}>
+            {block.label}{' '}
+            <a className={styles.link} href={`mailto:${block.address}`}>
+              {block.address}
+            </a>
+          </p>
+        );
     }
   };
 
