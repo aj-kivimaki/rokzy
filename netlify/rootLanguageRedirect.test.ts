@@ -11,8 +11,11 @@ import rootLanguageRedirect, {
  * file would be bundled as an edge function.) scripts/serve-dist.mjs runs the same module
  * for the e2e tests; Netlify's CDN behaviour can only be checked on a Deploy Preview.
  */
-function redirect(path: string, headers: Record<string, string> = {}) {
-  const response = rootLanguageRedirect(new Request(`https://example.test${path}`, { headers }));
+function redirect(path: string, headers: Record<string, string> = {}, method = 'GET') {
+  const response = rootLanguageRedirect(
+    new Request(`https://example.test${path}`, { headers, method }),
+  );
+  if (!response) throw new Error(`${method} ${path} was passed through`);
   return {
     status: response.status,
     location: response.headers.get('location'),
@@ -25,8 +28,17 @@ const EN = 'en-GB,en;q=0.9';
 const FI = 'fi-FI,fi;q=0.9';
 
 describe('root language edge function', () => {
-  it('matches exactly / and /index.html, for GET and HEAD only', () => {
-    expect(config).toEqual({ path: ['/', '/index.html'], method: ['GET', 'HEAD'] });
+  it('matches exactly / and /index.html, with no method list (Netlify rejects HEAD there)', () => {
+    expect(config).toEqual({ path: ['/', '/index.html'] });
+  });
+
+  it('redirects GET and HEAD, and passes other methods through unchanged', () => {
+    expect(redirect('/', {}, 'HEAD')).toMatchObject({ status: 302, location: '/fi' });
+    for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS']) {
+      expect(
+        rootLanguageRedirect(new Request('https://example.test/', { method })),
+      ).toBeUndefined();
+    }
   });
 
   it.each(['/', '/index.html'])('%s: a valid nf_lang cookie wins', (path) => {

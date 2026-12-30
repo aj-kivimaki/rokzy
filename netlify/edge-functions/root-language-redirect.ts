@@ -53,7 +53,11 @@ export function rootRedirectLocation(request: Request): string {
   return `/${language}${new URL(request.url).search}`;
 }
 
-export default function rootLanguageRedirect(request: Request): Response {
+export default function rootLanguageRedirect(request: Request): Response | undefined {
+  // GET and HEAD only. Filtered here because Netlify's `method` config does not accept
+  // HEAD. `undefined` continues the request chain, so other methods (e.g. a stray POST)
+  // are handled as before.
+  if (request.method !== 'GET' && request.method !== 'HEAD') return undefined;
   return new Response(null, {
     status: 302,
     headers: {
@@ -68,7 +72,6 @@ export default function rootLanguageRedirect(request: Request): Response {
 
 export const config = {
   // URLPattern paths without wildcards match exactly: /fi, /en and deeper paths are not
-  // matched. GET and HEAD only: other methods (e.g. a stray POST) continue as before.
+  // matched. No `method` here: it cannot list HEAD (see the handler).
   path: ['/', '/index.html'],
-  method: ['GET', 'HEAD'],
 };

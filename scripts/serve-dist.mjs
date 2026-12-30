@@ -79,15 +79,20 @@ function redirect(res, location) {
   res.end();
 }
 
-/** Runs the root edge function for a request its inline `config` matches, like Netlify. */
+/**
+ * Runs the root edge function for a path its inline `config` matches, like Netlify.
+ * Returns false when it passes the request on (`undefined`, e.g. for a POST).
+ */
 async function runRootEdgeFunction(req, res, url) {
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
     if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
   }
   const response = rootLanguageRedirect(new Request(url, { method: req.method, headers }));
+  if (!response) return false;
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(req.method === 'HEAD' ? undefined : await response.text());
+  return true;
 }
 
 createServer(async (req, res) => {
@@ -100,11 +105,8 @@ createServer(async (req, res) => {
       pathname = url.pathname;
     }
 
-    if (
-      rootLanguageConfig.path.includes(url.pathname) &&
-      rootLanguageConfig.method.includes(req.method)
-    ) {
-      return runRootEdgeFunction(req, res, url);
+    if (rootLanguageConfig.path.includes(url.pathname)) {
+      if (await runRootEdgeFunction(req, res, url)) return;
     }
 
     if (req.method === 'POST' && pathname === '/fi') {
