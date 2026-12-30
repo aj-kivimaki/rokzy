@@ -30,7 +30,7 @@ still has to be configured or approved outside the code.
    | `dist/fi.html`, `dist/fi/tapahtumat.html`, …           | One file per page and language, including detail pages                   |
    | `dist/fi/palvelut/<slug>.html`, `dist/en/events/<slug>.html` | One per visible (non-draft) event/service per translated language     |
    | `dist/fi/404.html`, `dist/en/404.html`, `dist/404.html` | Branded 404 pages (served with status 404)                              |
-   | `dist/index.html`                                      | Root shell: unchanged client-side language detection and redirect       |
+   | `dist/index.html`                                      | Root shell: client-side redirect + `<noscript>` → `/fi` (Netlify 302s `/` first) |
    | `dist/sitemap.xml`, `dist/robots.txt`                  | Generated                                                                |
 
    It then deletes `dist/.vite` and `dist-ssr`, which are build inputs only.
@@ -162,10 +162,24 @@ new deploy picks it up through `URL`. Set `SITE_URL` only to override that.
 
 ## HTTP status codes
 
-`netlify.toml` has no SPA fallback any more. Its rules are not forced, so a real file
+`netlify.toml` has no SPA fallback. Its first two rules are the forced, temporary
+language redirects for `/` only; the 404 rules after them are not forced, so a real file
 always wins:
 
 ```toml
+[[redirects]]
+  from = "/"
+  to = "/en"
+  status = 302
+  force = true
+  conditions = {Language = ["en"]}   # first Accept-Language entry; nf_lang overrides it
+
+[[redirects]]
+  from = "/"
+  to = "/fi"
+  status = 302
+  force = true
+
 [[redirects]]
   from = "/fi/*"
   to = "/fi/404.html"
@@ -181,7 +195,8 @@ always wins:
 | Unknown or draft slug                  | 404 (no file is generated for it)                         |
 | Item not translated into that language | 404                                                       |
 | Anything else (`/nope`, missing asset) | 404, `404.html` (Finnish markup; the browser re-renders in the detected language) |
-| `/`                                    | 200, root shell, client-side redirect as before           |
+| `/` (`nf_lang=en`, or first `Accept-Language` `en`/`en-*`) | 302 → `/en`, query string kept               |
+| `/` (anything else, `nf_lang=fi`, no headers)              | 302 → `/fi`, query string kept               |
 | `POST /fi` (Netlify Forms)             | Handled by Netlify Forms; the blueprint is in every page  |
 
 Locally, `scripts/serve-dist.mjs` mirrors this behaviour (including gzip), and
@@ -197,8 +212,15 @@ rules in `netlify.toml`.
   under Netlify → Forms after the deploy.
 - `/fi/404.html` itself is also reachable at `/fi/404` with 200 (Pretty URLs). It is
   `noindex` and not linked anywhere.
-- Netlify Forms submissions post to `/`. That path serves the static `index.html`
-  regardless of the redirect rules, as before.
+- Netlify Forms submissions post to `/fi`, which no rule redirects.
+- Root redirect, on the Deploy Preview (Netlify's matching is only mirrored locally):
+  `curl -sI <preview>/ -H 'Accept-Language: en-GB'` → `302`, `location: /en`;
+  `-H 'Accept-Language: sv-SE,en'` → `/fi`; no header → `/fi`;
+  `-H 'Accept-Language: en-GB' -H 'Cookie: nf_lang=fi'` → `/fi`;
+  `-H 'Accept-Language: fi' -H 'Cookie: nf_lang=en'` → `/en`; `<preview>/?a=1` keeps
+  `?a=1`; `/fi`, `/en` → `200` with no `location`; the `contact` form is still listed
+  under Netlify → Forms; and a CDN-cached redirect for one visitor is not served to
+  another with different headers.
 
 ## Sitemap and robots
 

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -74,10 +76,10 @@ test.describe('prerendered HTML', () => {
     await context.close();
   });
 
-  test('the root shell keeps the Forms blueprint and has no prerendered content', async ({
-    request,
-  }) => {
-    const html = await (await request.get('/')).text();
+  test('the root shell keeps the Forms blueprint and has no prerendered content', () => {
+    // Read from disk: Netlify answers / with a 302 (netlify.toml), but still parses this
+    // file for the Forms blueprint at deploy time.
+    const html = readFileSync(resolve('dist/index.html'), 'utf8');
     expect(html).toContain('<div id="root"></div>');
     expect(html).toContain('data-netlify="true"');
     expect(html).not.toContain('__staticRouterHydrationData');
@@ -109,9 +111,11 @@ test.describe('HTTP status codes', () => {
   test('existing pages return 200 and trailing slashes redirect to the canonical URL', async ({
     request,
   }) => {
-    for (const path of ['/', '/fi', '/en', '/fi/tapahtumat', '/en/services/live-and-lauteet']) {
+    for (const path of ['/fi', '/en', '/fi/tapahtumat', '/en/services/live-and-lauteet']) {
       expect((await request.get(path)).status(), path).toBe(200);
     }
+    // `/` itself is a temporary redirect (see routing.spec.ts).
+    expect((await request.get('/', { maxRedirects: 0 })).status()).toBe(302);
     const response = await request.get('/fi/tapahtumat/', { maxRedirects: 0 });
     expect(response.status()).toBe(301);
     expect(response.headers().location).toBe('/fi/tapahtumat');

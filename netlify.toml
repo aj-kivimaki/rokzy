@@ -6,9 +6,31 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# `/` → the visitor's language, before any HTML or JavaScript loads. Temporary (302) and
+# forced, so they win over dist/index.html. They match only `/` exactly: /fi, /en and
+# every other path are untouched, and the targets never redirect again (no loop).
+# Netlify passes the query string on (`/?a=1` → `/fi?a=1`).
+# Language matches only the FIRST entry of Accept-Language (en, en-GB, en-US, …).
+# The `nf_lang` cookie (fi/en, set by the language switcher, src/utils/languagePreference.ts)
+# overrides that header for this condition, so a saved choice wins: `nf_lang=fi` with an
+# English browser fails the first rule and falls through to /fi. A `Cookie` condition
+# cannot be used instead: it tests only that a cookie exists, not its value.
+[[redirects]]
+  from = "/"
+  to = "/en"
+  status = 302
+  force = true
+  conditions = {Language = ["en"]}
+
+[[redirects]]
+  from = "/"
+  to = "/fi"
+  status = 302
+  force = true
+
 # Every page is prerendered to its own HTML file (scripts/prerender.mjs), so there is
-# no SPA fallback. Netlify serves an existing file first ("shadowing": these rules are
-# not forced), e.g. /fi/tapahtumat → fi/tapahtumat.html. Anything that matches no file
+# no SPA fallback. Netlify serves an existing file first ("shadowing": these 404 rules
+# are not forced), e.g. /fi/tapahtumat → fi/tapahtumat.html. Anything that matches no file
 # gets the branded 404 page with a real HTTP 404 status, in the right language.
 # Order matters: the first matching rule wins. scripts/serve-dist.mjs mirrors these
 # rules for the e2e tests, and netlify/netlifyToml.test.ts checks them.

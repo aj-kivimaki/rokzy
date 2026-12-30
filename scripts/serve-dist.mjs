@@ -1,8 +1,12 @@
 /**
  * Serves dist/ the way Netlify does for this site, so e2e tests see real status codes:
  *
- * - `/` → index.html; `/fi/tapahtumat` → fi/tapahtumat.html (200). Existing files win
- *   over every rule ("shadowing").
+ * - `GET /` → 302 to `/en` or `/fi`, the forced rules at the top of netlify.toml, with
+ *   the query string kept: a valid `nf_lang` cookie (`fi`/`en`) wins, then the FIRST
+ *   `Accept-Language` entry (`en`/`en-*` → `/en`), else `/fi`. Netlify's own matching is
+ *   only approximated here; verify it on a Deploy Preview.
+ * - `/fi/tapahtumat` → fi/tapahtumat.html (200). Existing files win over every other
+ *   rule ("shadowing").
  * - Netlify Pretty URLs: `/x/` → 301 `/x` and `/x.html` → 301 `/x` when `x.html` exists.
  * - No match → the 404 rules from netlify.toml, with status 404:
  *   `/fi/*` → fi/404.html, `/en/*` → en/404.html, anything else → 404.html.
@@ -65,9 +69,32 @@ function send(req, res, status, file) {
   (gzip ? stream.pipe(createGzip()) : stream).pipe(res);
 }
 
-function redirect(res, location) {
-  res.writeHead(301, { Location: location });
+function redirect(res, location, status = 301) {
+  res.writeHead(status, { Location: location });
   res.end();
+}
+
+/** `nf_lang` from the Cookie header, if it is a supported language. */
+function cookieLanguage(cookieHeader = '') {
+  for (const part of cookieHeader.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator === -1 || part.slice(0, separator).trim() !== 'nf_lang') continue;
+    const value = part.slice(separator + 1).trim();
+    return value === 'fi' || value === 'en' ? value : null;
+  }
+  return null;
+}
+
+/** Netlify's `Language` condition: only the first Accept-Language entry, quality ignored. */
+function firstAcceptLanguage(header = '') {
+  return header.split(',')[0].split(';')[0].trim().toLowerCase().split('-')[0];
+}
+
+/** Destination of the forced `/` redirect in netlify.toml. */
+function rootLanguage(req) {
+  const saved = cookieLanguage(req.headers.cookie);
+  if (saved) return saved;
+  return firstAcceptLanguage(req.headers['accept-language']) === 'en' ? 'en' : 'fi';
 }
 
 createServer(async (req, res) => {
@@ -90,7 +117,7 @@ createServer(async (req, res) => {
       return;
     }
 
-    if (pathname === '/') return send(req, res, 200, await fileAt('index.html'));
+    if (pathname === '/') return redirect(res, `/${rootLanguage(req)}${url.search}`, 302);
 
     const bare = pathname.replace(/\/+$/, '');
     if (pathname.endsWith('/') && (await fileAt(`${bare}.html`))) {

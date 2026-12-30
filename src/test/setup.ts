@@ -51,6 +51,8 @@ afterEach(() => {
   if (!isBrowser) return;
   cleanup();
   window.localStorage.clear();
+  // The language switcher also writes the nf_lang cookie; expire it like localStorage.
+  document.cookie = 'nf_lang=; Path=/; Max-Age=0';
   // The layout writes the title and metadata tags into the shared document; reset them so
   // no test can pass on a value left by an earlier one.
   document.title = '';

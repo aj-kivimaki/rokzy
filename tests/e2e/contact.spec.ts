@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test, type Page, type Request } from '@playwright/test';
 
 /**
@@ -38,11 +40,15 @@ async function fillForm(page: Page, labels: Record<'name' | 'email' | 'message',
 const EN = { name: 'Name', email: 'Email', message: 'Message' };
 const FI = { name: 'Nimi', email: 'Sähköposti', message: 'Viesti' };
 
-for (const path of ['/', ENDPOINT]) {
+// The root shell is read from disk: Netlify 302s `/`, but parses dist/index.html for
+// the blueprint at deploy time.
+for (const path of ['dist/index.html', ENDPOINT]) {
   test(`the production build serves the Netlify Forms blueprint at ${path}`, async ({
     request,
   }) => {
-    const html = await (await request.get(path)).text();
+    const html = path.startsWith('dist/')
+      ? readFileSync(resolve(path), 'utf8')
+      : await (await request.get(path)).text();
     expect(html).toMatch(
       /<form name="contact" data-netlify="true" netlify-honeypot="bot-field" hidden>/,
     );
@@ -56,7 +62,8 @@ test('the form endpoint is a real page that is not redirected', async ({ request
   const response = await request.get(ENDPOINT, { maxRedirects: 0 });
   expect(response.status()).toBe(200);
   expect(response.headers().location).toBeUndefined();
-  // The preview server accepts form POSTs on the endpoint only.
+  // The preview server accepts form POSTs on the endpoint only (the `/` redirect is for
+  // GET and HEAD there; the form never posts to `/`).
   expect((await request.post(ENDPOINT, { form: { 'form-name': 'contact' } })).status()).toBe(200);
   expect((await request.post('/', { form: { 'form-name': 'contact' } })).status()).toBe(405);
 });
