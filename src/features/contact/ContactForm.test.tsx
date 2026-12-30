@@ -226,6 +226,37 @@ describe('contact form submission', () => {
     );
   });
 
+  it('times out a stalled request after 15 seconds and shows the generic error', async () => {
+    // Stand in for the timeout signal so the abort can be triggered deterministically.
+    const controller = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        }),
+    );
+    try {
+      const { user } = await renderContact();
+      await fillValidForm(user);
+      await user.click(submitButton());
+
+      expect(timeoutSpy).toHaveBeenCalledWith(15_000);
+      expect(fetchMock.mock.calls[0]![1]?.signal).toBe(controller.signal);
+      expect(submitButton('Sending…')).toBeDisabled();
+
+      controller.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Sorry, your message could not be sent. Please check your connection and try again in a moment.',
+      );
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Maija Meikäläinen');
+      expect(submitButton()).toBeEnabled();
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+  });
+
   it('does not send anything when the honeypot is filled', async () => {
     const { user, container } = await renderContact();
     await fillValidForm(user);
