@@ -123,4 +123,35 @@ describe.each([
     expect(await store.getPending('s')).toBeNull();
     expect(await store.listPendingIds()).toEqual([]);
   });
+
+  it('lists and deletes delivery records, leaving pending copies alone', async () => {
+    const store = createStore();
+    await store.createDelivery('a', 'notification', record('sent'));
+    await store.createDelivery('a', 'confirmation', record('sent'));
+    await store.createDelivery('b', 'notification', record('failed'));
+    await store.savePendingIfNew('b', {
+      receivedAt: '2027-01-10T10:00:00.000Z',
+      submission: SUBMISSION,
+    });
+    const sorted = async () =>
+      (await store.listDeliveryKeys()).sort((x, y) =>
+        `${x.id}/${x.kind}`.localeCompare(`${y.id}/${y.kind}`),
+      );
+    expect(await sorted()).toEqual([
+      { id: 'a', kind: 'confirmation' },
+      { id: 'a', kind: 'notification' },
+      { id: 'b', kind: 'notification' },
+    ]);
+
+    await store.deleteDelivery('a', 'notification');
+    expect(await store.getDelivery('a', 'notification')).toBeNull();
+    expect(await store.getDelivery('a', 'confirmation')).not.toBeNull();
+    expect(await store.listPendingIds()).toEqual(['b']);
+    // Deleting a missing record is not an error.
+    await store.deleteDelivery('a', 'notification');
+    expect(await sorted()).toEqual([
+      { id: 'a', kind: 'confirmation' },
+      { id: 'b', kind: 'notification' },
+    ]);
+  });
 });

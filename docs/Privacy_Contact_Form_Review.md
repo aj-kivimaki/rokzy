@@ -14,7 +14,7 @@
 | Submission metadata (e.g. IP address, user agent, referrer) | Netlify Forms (collected by Netlify; not used by our code) | Same as above. **Confirm with Netlify's documentation which metadata is stored.**                                                         |
 | Same fields, rendered into two emails   | **Brevo** (transactional email): sent to the company and to the visitor | Brevo keeps transactional logs and may keep content for a period. **Verify in Brevo's documentation / account settings.**                   |
 | Validated copy of the submission        | **Netlify Blobs** (`eu-central-1`), only while emails are pending | Deleted once both emails are accepted (normally seconds). At most about 72 hours on repeated failure.                                    |
-| Delivery status (submission id, state, Brevo message id, error code) | Netlify Blobs                                            | No personal data. No automatic deletion yet. **Decide a clean-up period** (e.g. 12 months).                                               |
+| Delivery status (submission id, state, Brevo message id, error code) | Netlify Blobs                                            | No direct personal data. Deleted automatically 30 days after the last change, once no pending copy exists (daily `cleanup-contact-data` function).                                               |
 | Function logs                           | Netlify                                                  | Contain submission ids and error codes only; never names, addresses or message text.                                                      |
 | Emails in the company mailbox           | The company's email provider                             | Company practice. **Decision needed.**                                                                                                    |
 | Language preference                     | Visitor's browser: `nf_lang` cookie (`fi`/`en`) and `localStorage` | Set only when the visitor switches language; the cookie lets Netlify redirect `/`. Must be mentioned in the notice (cookie-banner assessment is a separate open item). |
@@ -47,9 +47,9 @@
    described.
 6. **Retention**: **not decided**. Needs decisions for (a) Netlify Forms submissions
    (Netlify recommends regular export and deletion), (b) notification emails in the
-   company mailbox, (c) Brevo logs, (d) delivery-status records. Proposal for
-   discussion: delete enquiries 12 months after the matter is closed, unless a
-   contract requires longer retention.
+   company mailbox, (c) Brevo logs. Delivery-status records are deleted
+   automatically after 30 days. Proposal for discussion: delete enquiries 12 months
+   after the matter is closed, unless a contract requires longer retention.
 7. **Data-subject rights**: access, rectification, erasure, restriction, objection
    (for legitimate-interest processing), and the right to complain to the Finnish
    supervisory authority (Tietosuojavaltuutetun toimisto). Erasure has to cover

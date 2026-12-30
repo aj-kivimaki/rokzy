@@ -8,7 +8,9 @@ import type { EmailKind } from './log';
  * survives deploys).
  *
  * - `delivery/<submissionId>/<kind>`: one record per email (notification, confirmation),
- *   so each is tracked and retried independently. No personal data.
+ *   so each is tracked and retried independently. No personal data. Deleted by the
+ *   daily retention clean-up (`cleanup.ts`) once its pending copy is gone and it has
+ *   not changed for 30 days.
  * - `pending/<submissionId>`: the validated submission, kept only until both emails are
  *   accepted by Brevo or given up on, so the scheduled retry can resend. Contains
  *   personal data; deleted as soon as it is no longer needed (see README).
@@ -72,6 +74,13 @@ export interface DeliveryStore {
   savePendingIfNew(id: string, record: PendingRecord): Promise<void>;
   deletePending(id: string): Promise<void>;
   listPendingIds(): Promise<string[]>;
+  /**
+   * Every stored delivery record's id and kind, for the retention clean-up
+   * (`cleanup.ts`). Keys that do not have the `delivery/<id>/<kind>` shape are left out.
+   */
+  listDeliveryKeys(): Promise<{ id: string; kind: EmailKind }[]>;
+  /** Unconditional delete. Only the retention clean-up uses it. */
+  deleteDelivery(id: string, kind: EmailKind): Promise<void>;
 }
 
 export const STORE_NAME = 'contact-email-delivery';
@@ -83,6 +92,14 @@ export const STORE_REGION = 'eu-central-1';
 
 const deliveryKey = (id: string, kind: EmailKind) => `delivery/${id}/${kind}`;
 const pendingKey = (id: string) => `pending/${id}`;
+
+const DELIVERY_KEY = /^delivery\/([^/]+)\/(notification|confirmation)$/;
+function parseDeliveryKey(key: string): { id: string; kind: EmailKind } | null {
+  const match = DELIVERY_KEY.exec(key);
+  return match ? { id: match[1]!, kind: match[2] as EmailKind } : null;
+}
+const parsedDeliveryKeys = (keys: Iterable<string>) =>
+  [...keys].flatMap((key) => parseDeliveryKey(key) ?? []);
 
 const NOT_MODIFIED: WriteResult = { modified: false };
 
@@ -156,6 +173,13 @@ export function createBlobDeliveryStore(connection?: BlobConnection): DeliverySt
       const { blobs: entries } = await blobs().list({ prefix: 'pending/' });
       return entries.map((entry) => entry.key.slice('pending/'.length));
     },
+    async listDeliveryKeys() {
+      const { blobs: entries } = await blobs().list({ prefix: 'delivery/' });
+      return parsedDeliveryKeys(entries.map((entry) => entry.key));
+    },
+    async deleteDelivery(id, kind) {
+      await blobs().delete(deliveryKey(id, kind));
+    },
   };
 }
 
@@ -212,6 +236,12 @@ export function createMemoryDeliveryStore(): DeliveryStore & {
     },
     async listPendingIds() {
       return [...pending.keys()];
+    },
+    async listDeliveryKeys() {
+      return parsedDeliveryKeys(deliveries.keys());
+    },
+    async deleteDelivery(id, kind) {
+      deliveries.delete(deliveryKey(id, kind));
     },
   };
 }
