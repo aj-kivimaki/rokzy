@@ -96,6 +96,15 @@ export function renderConfirmationEmail(
 const LANGUAGE_NAMES: Record<Language, string> = { fi: 'suomi', en: 'englanti' };
 
 /**
+ * The visitor's address is whatever was typed into the form; nothing checks that it
+ * belongs to the sender. Shared by the HTML and plain-text notification, so the two
+ * cannot drift apart.
+ */
+export const NOTIFICATION_REPLY_NOTICE =
+  'Vastaa tähän viestiin, niin vastaus menee lomakkeeseen annettuun sähköpostiosoitteeseen. Osoitetta ei ole vahvistettu.';
+export const NOTIFICATION_EMAIL_LABEL = 'Sähköposti (ei vahvistettu)';
+
+/**
  * Company notification, in Finnish (the company's working language). Sent from the
  * site's own sender address with Reply-To set to the visitor, so replying reaches the
  * visitor without pretending the message came from their address.
@@ -111,9 +120,9 @@ export function renderNotificationEmail(
 
   const body = [
     `<h1 style="margin:0 0 8px;font-size:20px;line-height:1.3;color:${COLORS.text};">${escapeHtml(title)}</h1>`,
-    `<p style="margin:0 0 28px;color:${COLORS.muted};font-size:14px;">Vastaa tähän viestiin, niin vastaus menee suoraan lähettäjälle.</p>`,
+    `<p style="margin:0 0 28px;color:${COLORS.muted};font-size:14px;">${escapeHtml(NOTIFICATION_REPLY_NOTICE)}</p>`,
     renderDetail('Nimi', escapeHtml(submission.name)),
-    renderDetail('Sähköposti', escapeHtml(submission.email)),
+    renderDetail(NOTIFICATION_EMAIL_LABEL, escapeHtml(submission.email)),
     renderDetail('Puhelin', escapeHtml(phone)),
     renderDetail('Aihe', escapeHtml(subject)),
     renderDetail('Lomakkeen kieli', escapeHtml(LANGUAGE_NAMES[submission.language])),
@@ -124,10 +133,10 @@ export function renderNotificationEmail(
   const text = [
     title,
     '',
-    'Vastaa tähän viestiin, niin vastaus menee suoraan lähettäjälle.',
+    NOTIFICATION_REPLY_NOTICE,
     '',
     `Nimi: ${submission.name}`,
-    `Sähköposti: ${submission.email}`,
+    `${NOTIFICATION_EMAIL_LABEL}: ${submission.email}`,
     `Puhelin: ${phone}`,
     `Aihe: ${subject}`,
     `Lomakkeen kieli: ${LANGUAGE_NAMES[submission.language]}`,
