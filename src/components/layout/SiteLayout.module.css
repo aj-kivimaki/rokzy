@@ -19,7 +19,11 @@
 
 @media (min-width: 768px) {
   .main {
-    padding-bottom: calc(var(--footer-height) + var(--safe-area-bottom) + var(--space-4));
+    /* --footer-offset is the footer's measured height (set by DesktopFooter), which grows
+       when its navigation wraps; the nominal height is the fallback before hydration. */
+    padding-bottom: calc(
+      var(--footer-offset, calc(var(--footer-height) + var(--safe-area-bottom))) + var(--space-4)
+    );
   }
 }
 

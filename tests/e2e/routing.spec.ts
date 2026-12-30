@@ -98,6 +98,59 @@ test.describe('desktop navigation', () => {
   });
 });
 
+test.describe('desktop footer at tablet widths', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop only');
+
+  // Finnish labels make the footer navigation wrap onto two rows in this range.
+  const WIDTHS = [768, 834, 890];
+  const PAGES = [
+    ['/fi/yritys', ['Tapahtumat', 'Palvelut', 'Yritys', 'Yhteydenotto', 'Tietosuoja']],
+    ['/en/company', ['Events', 'Services', 'Company', 'Contact', 'Privacy']],
+  ] as const;
+
+  for (const [path, links] of PAGES) {
+    for (const width of WIDTHS) {
+      test(`${path} at ${width}px: content clears the footer, navigation usable`, async ({
+        page,
+      }) => {
+        // A short viewport so the page scrolls and its content reaches the footer.
+        await page.setViewportSize({ width, height: 500 });
+        await page.goto(path);
+        const footer = page.getByTestId('desktop-footer');
+        await expect(footer).toBeVisible();
+
+        // Scrolled to the end, the lowest painted element in <main> (including the page
+        // wrapper, which fills the space content may use) must end above the footer.
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const footerTop = document
+                .querySelector('[data-testid="desktop-footer"]')!
+                .getBoundingClientRect().top;
+              let contentBottom = 0;
+              for (const element of document.querySelectorAll('main *')) {
+                const rect = element.getBoundingClientRect();
+                if (rect.height > 0) contentBottom = Math.max(contentBottom, rect.bottom);
+              }
+              return contentBottom - footerTop;
+            }),
+          )
+          .toBeLessThanOrEqual(0);
+
+        const nav = footer.getByRole('navigation');
+        for (const name of links) {
+          const box = (await nav.getByRole('link', { name, exact: true }).boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(width);
+        }
+        await nav.getByRole('link', { name: links[3], exact: true }).click();
+        await expect(h1(page)).toHaveText(links[3]);
+      });
+    }
+  }
+});
+
 test.describe('mobile navigation', () => {
   test.skip(({ isMobile }) => !isMobile, 'mobile only');
 
