@@ -19,6 +19,7 @@ const indexable: PageMeta = {
     description: 'Say "hello" <now>',
     url: 'https://example.test/en/events',
     locale: 'en_GB',
+    localeAlternates: ['fi_FI'],
     image: { url: 'https://example.test/images/a.webp', alt: 'A' },
   },
 };
@@ -29,7 +30,12 @@ const noindex: PageMeta = {
   title: 'Sivua ei löytynyt | ROKZY EVENTS',
   indexable: false,
   alternates: [],
-  og: { type: 'website', title: 'Sivua ei löytynyt | ROKZY EVENTS', locale: 'fi_FI' },
+  og: {
+    type: 'website',
+    title: 'Sivua ei löytynyt | ROKZY EVENTS',
+    locale: 'fi_FI',
+    localeAlternates: [],
+  },
 };
 
 describe('renderHeadTags', () => {
@@ -73,10 +79,29 @@ describe('renderHeadTags', () => {
     expect(renderHeadTags(indexable)).not.toMatch(/og:image:(width|height|type)/);
   });
 
+  it('renders og:locale:alternate and an X large image card from the Open Graph values', () => {
+    const html = renderHeadTags(indexable);
+    expect(html).toContain('property="og:locale:alternate" content="fi_FI"');
+    expect(html).toContain(
+      '<meta data-page-meta name="twitter:card" content="summary_large_image" />',
+    );
+    expect(html).toContain('name="twitter:title" content="Events &amp; more | ROKZY EVENTS"');
+    expect(html).toContain(
+      'name="twitter:description" content="Say &quot;hello&quot; &lt;now&gt;"',
+    );
+    expect(html).toContain('name="twitter:image" content="https://example.test/images/a.webp"');
+    expect(html).toContain('name="twitter:image:alt" content="A"');
+    // Each tag once, so crawlers never see conflicting values.
+    expect(html.match(/property="og:title"/g)).toHaveLength(1);
+    expect(html.match(/name="twitter:card"/g)).toHaveLength(1);
+  });
+
   it('renders noindex pages without canonical, hreflang or description', () => {
     const html = renderHeadTags(noindex);
     expect(html).toContain('<meta data-page-meta name="robots" content="noindex" />');
-    expect(html).not.toMatch(/canonical|hreflang|name="description"|og:url/);
+    expect(html).not.toMatch(/canonical|hreflang|name="description"|og:url|og:locale:alternate/);
+    // No image → no large image card.
+    expect(html).not.toContain('twitter:card');
   });
 });
 

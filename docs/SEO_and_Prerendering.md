@@ -8,7 +8,7 @@ still has to be configured or approved outside the code.
 | Area                 | Implementation                                                                                    | Status                                                           |
 | -------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | Prerendering         | Build-time static HTML for every page, React Router data mode kept (no framework mode)             | Done, tested locally                                             |
-| Metadata             | Title, description, robots, canonical, hreflang, Open Graph per page and language                 | Done. Descriptions are **drafts pending client approval**        |
+| Metadata             | Title, description, robots, canonical, hreflang, Open Graph per page and language                 | Done. Home copy approved; other descriptions are **drafts pending client approval**        |
 | Indexing control     | Explicit `contentStatus` (`ready` / `placeholder`) drives `noindex` and sitemap inclusion          | Done                                                             |
 | Sitemap / robots     | Generated at build time from the same route list and metadata                                     | Done                                                             |
 | HTTP 404             | Localised 404 pages served with status 404 by Netlify rules; no SPA fallback                       | Done locally; **confirm on a Deploy Preview** (see below)        |
@@ -102,8 +102,10 @@ duplicated.
 | `meta robots`                         | `noindex` for placeholder pages and 404s; omitted for indexable pages                        |
 | `link rel=canonical`                  | Absolute, self-referencing, no trailing slash; indexable pages only                          |
 | `link rel=alternate hreflang`         | Only when **both** language versions exist **and** are indexable; `x-default` → `/` for home |
-| `og:title/description/url/locale/type/site_name` | Same values; `og:locale` `fi_FI` / `en_GB`                                        |
+| `og:title/description/url/locale/type/site_name` | Same values; `og:locale` `fi_FI` / `en_GB`. Home pages and `/` use the slogan (`brand.slogan`) as the title |
+| `og:locale:alternate`                 | Locale of each other language listed in hreflang (none on noindex pages)                     |
 | `og:image` (+ `:alt/:width/:height/:type`) | The page's own image on detail pages; otherwise the logo emblem (1200×630, see `docs/Brand_Assets.md`) |
+| `twitter:card/title/description/image/image:alt` | `summary_large_image`, with the same values as Open Graph                          |
 
 Language equivalence for hreflang uses the same function as the language switcher
 (`getAlternatePath`), so hreflang never points to a page that does not exist in the
@@ -143,10 +145,14 @@ frame and are tracked in the client content list.
 
 ### Descriptions pending approval
 
-All titles and descriptions in `src/seo/pageMetadata.ts` are drafts restating the
-approved requirements specification, marked `copyStatus: 'pending-approval'`. A test
-enforces that they contain no placeholder text and stay within 160 characters. After
-client review, update the wording and set `copyStatus: 'approved'`.
+The home page copy (FI and EN) is approved by the project owner and marked
+`copyStatus: 'approved'`: the meta, Open Graph and X description, and the sharing title
+(the Finnish slogan, used on both language versions). All other titles and descriptions
+in `src/seo/pageMetadata.ts` are drafts restating the approved requirements
+specification, marked `copyStatus: 'pending-approval'`. A test enforces that they
+contain no placeholder text and stay within 160 characters, and that only the home page
+is approved. After client review, update the wording, set `copyStatus: 'approved'` and
+update that test.
 
 ## Site URL
 

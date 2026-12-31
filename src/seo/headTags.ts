@@ -39,11 +39,20 @@ export function headTagsFor(meta: PageMeta): HeadTag[] {
   property('og:description', meta.og.description);
   property('og:url', meta.og.url);
   property('og:locale', meta.og.locale);
+  for (const locale of meta.og.localeAlternates) property('og:locale:alternate', locale);
   property('og:image', meta.og.image?.url);
   property('og:image:alt', meta.og.image?.alt);
   property('og:image:width', meta.og.image?.width?.toString());
   property('og:image:height', meta.og.image?.height?.toString());
   property('og:image:type', meta.og.image?.type);
+
+  // X (Twitter) cards. X falls back to Open Graph for most fields, but these are set
+  // explicitly from the same values so the large image card is always used.
+  if (meta.og.image) metaName('twitter:card', 'summary_large_image');
+  metaName('twitter:title', meta.og.title);
+  metaName('twitter:description', meta.og.description);
+  metaName('twitter:image', meta.og.image?.url);
+  metaName('twitter:image:alt', meta.og.image?.alt);
   return tags;
 }
 
