@@ -26,25 +26,30 @@ export interface StaticPageMetadata {
  * Central metadata for the static pages, per language. Detail pages (events and
  * services) take their title, description and status from their content data instead.
  *
- * Every description here is a draft and is marked `pending-approval`. They restate
- * facts from the requirements specification only; they make no new claims.
+ * The home page copy is approved by the project owner. Every other description is a
+ * draft marked `pending-approval`: they restate facts from the requirements
+ * specification only and make no new claims.
  */
 export const PAGE_METADATA: Record<PageKey, Localized<StaticPageMetadata>> = {
   home: {
+    // Approved by the project owner, together with the sharing title (the slogan,
+    // `brand.slogan`; see `homeShareTitle` in pageMeta.ts). The description is the
+    // company's idea, as on the company page, and is also used for social sharing
+    // (og:description, twitter:description).
     fi: {
       contentStatus: 'ready',
-      copyStatus: 'pending-approval',
+      copyStatus: 'approved',
       title: null,
       description:
-        'ROKZY EVENTS on tapahtuma-alan yritys, joka kehittää omia tapahtumakonsepteja ja tuottaa tapahtumiin, elämyksiin ja tapahtumatuotantoon liittyviä palveluita.',
+        'ROKZY EVENTS rakentuu ajatukselle luoda omaperäisiä ja merkityksellisiä tapahtumia – sellaisia, jotka tuovat ihmisiä yhteen ja herättävät tunteita.',
     },
     en: {
       // The slogan is Finnish on both language versions, per the client.
       contentStatus: 'ready',
-      copyStatus: 'pending-approval',
+      copyStatus: 'approved',
       title: null,
       description:
-        'ROKZY EVENTS is an event-industry company that develops its own event concepts and produces services related to events, experiences and event production.',
+        'ROKZY EVENTS is built around the idea of creating original and meaningful events – events that bring people together and evoke emotions.',
     },
   },
   events: {

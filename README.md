@@ -218,8 +218,9 @@ when it is client-approved.
   Open Graph, from `getPageMeta` (`src/seo/pageMeta.ts`). The same data is used in the
   prerendered HTML and on client-side navigation.
 - Static page titles, descriptions and `contentStatus`: `src/seo/pageMetadata.ts`.
-  **All descriptions are drafts from the requirements specification, marked
-  `pending-approval`.** Detail pages use the item's name and summary.
+  **The home page copy is approved (`approved`); all other descriptions are drafts from
+  the requirements specification, marked `pending-approval`.** Detail pages use the
+  item's name and summary.
 - hreflang links only pages that exist and are indexable in both languages, plus
   `x-default` → `/` for the home pages.
 - `sitemap.xml` and `robots.txt` are generated at build time; `public/robots.txt` no
@@ -267,8 +268,8 @@ exposed to client code. Nothing is needed for local development or tests.
 
 | Decision                             | Current behaviour / proposal                                                                                                                                                                                                                                                           |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Meta descriptions**                | Drafted from the requirements specification and marked `pending-approval` in `src/seo/pageMetadata.ts`. Client to review.                                                                                                                                                              |
-| **Production domain / www**          | Canonicals use Netlify's `URL` (or `SITE_URL`). Decide the domain and www vs apex, set it as Netlify's primary domain, and redeploy.                                                                                                                                                   |
+| **Meta descriptions**                | Home page: approved. Other pages: drafted from the requirements specification and marked `pending-approval` in `src/seo/pageMetadata.ts`. Client to review.                                                                                                                            |
+| **Production domain / www**          | Decided: `https://www.rokzyevents.com` (www), Netlify's primary domain. Canonical, hreflang and Open Graph URLs use Netlify's `URL` (or `SITE_URL` to override); the domain is not hard-coded.                                                                                         |
 | **Favicon / vector logo**            | Temporary favicons use the whole emblem, which is not legible at 16–32 px. Ask the client for an official favicon or monogram and an SVG, AI or EPS logo source.                                                                                                                       |
 | **Browser language detection**       | Only the _primary_ browser language is used, per spec. A visitor with `["sv", "en"]` gets Finnish. Alternative: the first supported language in the list.                                                                                                                              |
 | **Email retention / privacy notice** | Delivery records are deleted after 30 days (implemented). Netlify Forms submissions are not deleted by our code. The company's practice is a manual, annual review of stored emails, with no fixed period. Brevo retention is not verified. See `docs/Privacy_Contact_Form_Review.md`. |

@@ -58,6 +58,38 @@ describe('static pages', () => {
     expect(meta('/fi').title).toBe('ROKZY EVENTS');
   });
 
+  it('shares the home pages with the brand slogan and their meta description', () => {
+    const fi = meta('/fi');
+    const en = meta('/en');
+    expect(fi.og).toMatchObject({
+      title: 'ROKZY EVENTS – Tapahtumia, jotka tuntuu.',
+      description:
+        'ROKZY EVENTS rakentuu ajatukselle luoda omaperäisiä ja merkityksellisiä tapahtumia – sellaisia, jotka tuovat ihmisiä yhteen ja herättävät tunteita.',
+      url: `${SITE}/fi`,
+      locale: 'fi_FI',
+      localeAlternates: ['en_GB'],
+    });
+    expect(en.og).toMatchObject({
+      // The slogan is Finnish in both language versions, per the client.
+      title: 'ROKZY EVENTS – Tapahtumia, jotka tuntuu.',
+      description:
+        'ROKZY EVENTS is built around the idea of creating original and meaningful events – events that bring people together and evoke emotions.',
+      url: `${SITE}/en`,
+      locale: 'en_GB',
+      localeAlternates: ['fi_FI'],
+    });
+    // The same text is the meta description, og:description and twitter:description.
+    expect(fi).toMatchObject({ title: 'ROKZY EVENTS', description: fi.og.description });
+    expect(en).toMatchObject({ title: 'ROKZY EVENTS', description: en.og.description });
+    expect(getRootMeta(SITE).og).toMatchObject({ ...fi.og, url: undefined });
+  });
+
+  it('lists og:locale:alternate only for indexable other-language versions', () => {
+    expect(meta('/en/services').og.localeAlternates).toEqual(['fi_FI']);
+    expect(meta('/fi/tietosuoja').og.localeAlternates).toEqual([]);
+    expect(meta('/en/nope').og.localeAlternates).toEqual([]);
+  });
+
   it('gives ready pages a self-referencing canonical and a two-way hreflang pair', () => {
     const page = meta('/en/services');
     expect(page.indexable).toBe(true);
@@ -264,15 +296,15 @@ describe('404 metadata', () => {
 });
 
 describe('central metadata copy', () => {
-  it('has no placeholder text and is marked pending client approval', () => {
-    for (const languages of Object.values(PAGE_METADATA)) {
+  it('has no placeholder text; only the home page copy is approved', () => {
+    for (const [page, languages] of Object.entries(PAGE_METADATA)) {
       for (const entry of Object.values(languages)) {
         expect(`${entry.title} ${entry.description}`).not.toMatch(
           /placeholder|paikkamerkki|\[|TODO/i,
         );
         expect(entry.description.length).toBeGreaterThan(20);
         expect(entry.description.length).toBeLessThanOrEqual(160);
-        expect(entry.copyStatus).toBe('pending-approval');
+        expect(entry.copyStatus).toBe(page === 'home' ? 'approved' : 'pending-approval');
       }
     }
   });

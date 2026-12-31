@@ -45,6 +45,8 @@ export interface PageMeta {
     description?: string;
     url?: string;
     locale: string;
+    /** `og:locale:alternate`: locales of the other indexable language versions (as hreflang). */
+    localeAlternates: string[];
     image?: OgImage;
   };
 }
@@ -71,6 +73,22 @@ export function defaultOgImage(language: Language, siteUrl: string = SITE_URL): 
     height: DEFAULT_OG_IMAGE.height,
     type: DEFAULT_OG_IMAGE.type,
   };
+}
+
+/**
+ * Social sharing title of the home pages (and the root shell): the brand slogan, which
+ * is Finnish in both language versions, per the client. Their description is the
+ * page's meta description.
+ */
+export function homeShareTitle(language: Language): string {
+  return LOCALES[language].brand.slogan;
+}
+
+/** Open Graph locales of the other language versions listed in `alternates`. */
+function ogLocaleAlternates(language: Language, alternates: AlternateLink[]): string[] {
+  return SUPPORTED_LANGUAGES.filter(
+    (other) => other !== language && alternates.some((link) => link.hrefLang === other),
+  ).map((other) => OG_LOCALES[other]);
 }
 
 /** What a pathname resolves to, independent of how it is presented. */
@@ -173,6 +191,7 @@ export function getPageMeta(
         type: 'website',
         title,
         locale: OG_LOCALES[language],
+        localeAlternates: [],
         image: defaultOgImage(language, siteUrl),
       },
     };
@@ -186,6 +205,7 @@ export function getPageMeta(
   let title: string;
   let description: string;
   let image: OgImage = defaultOgImage(language, siteUrl);
+  const isHome = page.kind === 'page' && page.page === 'home';
   if (page.kind === 'page') {
     const metadata = PAGE_METADATA[page.page][language];
     title = withSiteName(metadata.title);
@@ -198,6 +218,10 @@ export function getPageMeta(
     }
   }
 
+  const alternates = indexable ? alternatesFor(canonicalPath, siteUrl, isHome) : [];
+  // Home pages are shared with the brand slogan; other pages with their own title.
+  const shareTitle = isHome ? homeShareTitle(language) : title;
+
   return {
     kind: page.kind,
     language,
@@ -205,15 +229,14 @@ export function getPageMeta(
     description,
     indexable,
     canonical,
-    alternates: indexable
-      ? alternatesFor(canonicalPath, siteUrl, page.kind === 'page' && page.page === 'home')
-      : [],
+    alternates,
     og: {
       type: 'website',
-      title,
+      title: shareTitle,
       description,
       url: canonical,
       locale: OG_LOCALES[language],
+      localeAlternates: ogLocaleAlternates(language, alternates),
       image,
     },
   };
@@ -239,12 +262,8 @@ export function getRootMeta(siteUrl: string = SITE_URL): PageMeta {
     description: home.description,
     indexable: true,
     alternates: home.alternates,
-    og: {
-      type: 'website',
-      title: SITE_NAME,
-      description: home.description,
-      locale: OG_LOCALES.fi,
-      image: defaultOgImage('fi', siteUrl),
-    },
+    // Shared like the Finnish home page it most often redirects to, but without
+    // og:url: the root is not canonical for anything.
+    og: { ...home.og, url: undefined },
   };
 }

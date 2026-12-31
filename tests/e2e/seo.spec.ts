@@ -47,6 +47,49 @@ test.describe('prerendered HTML', () => {
     expect(html).toContain(`hreflang="fi" href="${origin}/fi/tapahtumat"`);
   });
 
+  test('home pages carry language-specific social sharing metadata', async ({ request }) => {
+    const slogan = 'ROKZY EVENTS – Tapahtumia, jotka tuntuu.';
+    for (const [path, description, locale, alternate] of [
+      [
+        '/fi',
+        'ROKZY EVENTS rakentuu ajatukselle luoda omaperäisiä ja merkityksellisiä tapahtumia – sellaisia, jotka tuovat ihmisiä yhteen ja herättävät tunteita.',
+        'fi_FI',
+        'en_GB',
+      ],
+      [
+        '/en',
+        'ROKZY EVENTS is built around the idea of creating original and meaningful events – events that bring people together and evoke emotions.',
+        'en_GB',
+        'fi_FI',
+      ],
+    ]) {
+      const html = await (await request.get(path)).text();
+      const image = `${origin}/logos/rokzy-events-og.jpg`;
+      for (const tag of [
+        `name="description" content="${description}"`,
+        `property="og:type" content="website"`,
+        `property="og:site_name" content="ROKZY EVENTS"`,
+        `property="og:title" content="${slogan}"`,
+        `property="og:description" content="${description}"`,
+        `property="og:url" content="${origin}${path}"`,
+        `property="og:locale" content="${locale}"`,
+        `property="og:locale:alternate" content="${alternate}"`,
+        `property="og:image" content="${image}"`,
+        `name="twitter:card" content="summary_large_image"`,
+        `name="twitter:title" content="${slogan}"`,
+        `name="twitter:description" content="${description}"`,
+        `name="twitter:image" content="${image}"`,
+      ]) {
+        expect(html.split(tag).length - 1, `${path}: ${tag}`).toBe(1);
+      }
+      expect(html.match(/property="og:title"/g), path).toHaveLength(1);
+      expect(html.match(/name="twitter:title"/g), path).toHaveLength(1);
+    }
+    const image = await request.get('/logos/rokzy-events-og.jpg');
+    expect(image.status()).toBe(200);
+    expect(image.headers()['content-type']).toContain('image/jpeg');
+  });
+
   test('approved pages are indexable, with canonical and hreflang links', async ({ request }) => {
     for (const [path, fi, en] of [
       ['/en', '/fi', '/en'],
